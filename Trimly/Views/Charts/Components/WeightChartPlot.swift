@@ -9,6 +9,7 @@ struct WeightChartPlot: View {
     let ema: [ChartDataPoint]
     let notesDays: Set<Date>
     let range: ChartRange
+    let height: CGFloat
     @Binding var selectedDate: Date?
 
     var body: some View {
@@ -17,12 +18,12 @@ struct WeightChartPlot: View {
                 selectedDate = nil
             }
             chartWithAxes
-                .frame(height: 300)
+                .frame(minHeight: height, idealHeight: height, maxHeight: .infinity)
                 .accessibilityLabel(Text(L10n.Charts.navigationTitle))
             if let offScaleGoal {
                 Label(String(localized: offScaleGoal), systemImage: "flag.checkered")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.cardCaption)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut, value: selectedDate)
@@ -31,24 +32,20 @@ struct WeightChartPlot: View {
     @ViewBuilder
     private var chartWithAxes: some View {
         if showsAxes {
+            let chart = baseChart.chartYAxis { ChartPalette.axisMarks }
             if range == .week {
-                baseChart.chartXAxis { weekDateAxisMarks }
+                let today = Calendar.current.startOfDay(for: Date())
+                let start = Calendar.current.date(byAdding: .day, value: -6, to: today) ?? today
+                chart
+                    .chartXScale(domain: start...today, range: .plotDimension(startPadding: 16, endPadding: 16))
+                    .chartXAxis { ChartPalette.weekdays(showsGrid: true) }
             } else {
-                baseChart.chartXAxis(.automatic)
+                chart.chartXAxis { ChartPalette.axisMarks }
             }
         } else {
             baseChart
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
-        }
-    }
-
-    @AxisContentBuilder
-    private var weekDateAxisMarks: some AxisContent {
-        AxisMarks(values: .stride(by: .day)) { _ in
-            AxisGridLine()
-            AxisTick()
-            AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
         }
     }
 
@@ -61,8 +58,8 @@ struct WeightChartPlot: View {
         }
         .chartForegroundStyleScale([
             weightLabel: weightGradient,
-            maLabel: gradient(from: movingAverageColor.opacity(0.9), to: movingAverageColor),
-            emaLabel: gradient(from: emaColor.opacity(0.9), to: emaColor)
+            maLabel: gradient(from: ChartPalette.average.opacity(0.9), to: ChartPalette.average),
+            emaLabel: gradient(from: ChartPalette.ema.opacity(0.9), to: ChartPalette.ema)
         ])
         .chartLegend(.hidden)
         .chartYScale(domain: yDomain)
@@ -73,31 +70,32 @@ struct WeightChartPlot: View {
                     ZStack {
                         if let point = selectedPoint, let x = proxy.position(forX: point.date) {
                             Rectangle()
-                                .fill(weightLinePrimary.opacity(0.08))
+                                .fill(ChartPalette.weight.opacity(0.08))
                                 .frame(width: max(24, plotFrame.width * 0.015), height: plotFrame.height)
                                 .position(x: x + plotFrame.minX, y: plotFrame.midY)
                                 .allowsHitTesting(false)
                         }
-                        Rectangle()
-                            .fill(.clear)
-                            .contentShape(Rectangle())
-                            .frame(width: plotFrame.width, height: plotFrame.height)
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { value in
-                                        // This gesture is local to the plot, not the surrounding axes.
-                                        let x = min(max(value.location.x, 0), plotFrame.width)
-                                        if let date: Date = proxy.value(atX: x) {
-                                            selectedDate = ChartDataPoint.nearest(to: date, in: data)?.date
-                                        }
-                                    }
-                            )
-                            .position(x: plotFrame.midX, y: plotFrame.midY)
+                        selectionSurface { x in
+                            if let date: Date = proxy.value(atX: min(max(x, 0), plotFrame.width)) {
+                                selectedDate = ChartDataPoint.nearest(to: date, in: data)?.date
+                            }
+                        }
+                        .frame(width: plotFrame.width, height: plotFrame.height)
+                        .position(x: plotFrame.midX, y: plotFrame.midY)
                     }
                     .accessibilityHidden(true)
                 }
             }
         }
+    }
+
+    private func selectionSurface(select: @escaping (CGFloat) -> Void) -> some View {
+        #if os(iOS)
+        ChartTouchSurface(select: select)
+        #else
+        Color.clear.contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { select($0.location.x) })
+        #endif
     }
 
     @ChartContentBuilder
@@ -121,6 +119,7 @@ struct WeightChartPlot: View {
                     .foregroundStyle(.primary)
                     .annotation(position: .top) {
                         Image(systemName: "note.text").font(.caption)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .accessibilityLabel(Text(L10n.Insights.notes))
                     }
             }
@@ -147,10 +146,10 @@ struct WeightChartPlot: View {
     private var goalMarks: some ChartContent {
         if let target = goalTargetKg, goalFitsScale {
             RuleMark(y: .value(goalLabel, convert(target)))
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.green.cardTint)
                 .lineStyle(StrokeStyle(lineWidth: 2, dash: [10, 5]))
                 .annotation(position: .top, alignment: .trailing) {
-                    Text(L10n.Charts.goalLabel).font(.caption).foregroundStyle(.green)
+                    Text(L10n.Charts.goalLabel).font(.caption).foregroundStyle(Color.green.cardTint)
                 }
         }
         if let goalStart, let first = data.first, let last = data.last,
@@ -165,7 +164,7 @@ struct WeightChartPlot: View {
     private var selectionMarks: some ChartContent {
         if let point = selectedPoint {
             RuleMark(x: .value(dateLabel, point.date))
-                .foregroundStyle(weightLinePrimary.opacity(0.3))
+                .foregroundStyle(ChartPalette.weight.opacity(0.3))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2]))
         }
     }
@@ -173,8 +172,8 @@ struct WeightChartPlot: View {
     private func pointSymbol(for point: ChartDataPoint) -> some View {
         let isSelected = point.date == selectedDate
         return Circle()
-            .strokeBorder(weightLinePrimary, lineWidth: isSelected ? 3 : 2)
-            .background(Circle().fill(isSelected ? pointFillColor : weightLineSecondary))
+            .strokeBorder(ChartPalette.weight, lineWidth: isSelected ? 3 : 2)
+            .background(Circle().fill(isSelected ? pointFillColor : ChartPalette.weightEnd))
             .frame(width: isSelected ? 24 : 12, height: isSelected ? 24 : 12)
     }
 
@@ -241,11 +240,7 @@ struct WeightChartPlot: View {
         return notes.joined(separator: " • ")
     }
 
-    private var weightLinePrimary: Color { Color(red: 0.31, green: 0.55, blue: 1.0) }
-    private var weightLineSecondary: Color { Color(red: 0.29, green: 0.78, blue: 1.0) }
-    private var movingAverageColor: Color { Color(red: 0.99, green: 0.64, blue: 0.32) }
-    private var emaColor: Color { Color(red: 0.74, green: 0.54, blue: 0.96) }
-    private var weightGradient: LinearGradient { gradient(from: weightLinePrimary, to: weightLineSecondary) }
+    private var weightGradient: LinearGradient { gradient(from: ChartPalette.weight, to: ChartPalette.weightEnd) }
     private func gradient(from start: Color, to end: Color) -> LinearGradient {
         LinearGradient(colors: [start, end], startPoint: .leading, endPoint: .trailing)
     }
@@ -265,3 +260,35 @@ struct WeightChartPlot: View {
     private var emaLabel: String { String(localized: L10n.Charts.legendEMA) }
     private var goalLabel: String { String(localized: L10n.Charts.goalLabel) }
 }
+
+#if os(iOS)
+private struct ChartTouchSurface: UIViewRepresentable {
+    let select: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> PlotView {
+        let view = PlotView()
+        view.addGestureRecognizer(UITapGestureRecognizer(target: view, action: #selector(PlotView.selectPoint)))
+        view.addGestureRecognizer(UIPanGestureRecognizer(target: view, action: #selector(PlotView.selectPoint)))
+        return view
+    }
+
+    func updateUIView(_ view: PlotView, context: Context) { view.select = select }
+
+    final class PlotView: UIView {
+        var select: ((CGFloat) -> Void)?
+
+        // UIKit also asks about the enclosing scroll view's pan. Only constrain our own scrub.
+        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard recognizer.view === self, let pan = recognizer as? UIPanGestureRecognizer else {
+                return super.gestureRecognizerShouldBegin(recognizer)
+            }
+            let movement = pan.translation(in: self)
+            return abs(movement.x) > abs(movement.y)
+        }
+
+        @objc func selectPoint(_ gesture: UIGestureRecognizer) {
+            if gesture.state != .cancelled { select?(gesture.location(in: self).x) }
+        }
+    }
+}
+#endif

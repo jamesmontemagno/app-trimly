@@ -13,6 +13,8 @@ struct ProgressSummaryCard: View {
 	let goal: Goal?
 	let currentWeight: Double?
 	let startWeight: Double?
+	var expanded = false
+	@Environment(\.dynamicTypeSize) private var typeSize
 	
 	/// Determine if user is trying to gain or lose weight based on goal
 	private var isGaining: Bool {
@@ -23,111 +25,71 @@ struct ProgressSummaryCard: View {
 	var body: some View {
 		VStack(spacing: 12) {
 			if let goal, let currentWeight, let startWeight {
-				HStack(spacing: 20) {
-					VStack(alignment: .leading, spacing: 4) {
-						Text(L10n.Dashboard.fromStart)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-						
-						let delta = currentWeight - startWeight
-						let deltaDisplay = formatDelta(delta)
-						Text(deltaDisplay)
-							.font(.title3.bold())
-							.foregroundStyle(deltaColor(delta: delta, isGaining: isGaining))
+				let delta = currentWeight - startWeight
+				let totalChange = goal.targetWeightKg - startWeight
+				let progress = totalChange == 0 ? 0 : min(1, delta / totalChange)
+				let remaining = abs(currentWeight - goal.targetWeightKg)
+				ViewThatFits(in: .horizontal) {
+					HStack(spacing: 12) {
+						metrics(delta: delta, remaining: remaining, progress: progress)
 					}
-					
-					Divider()
-					
-					VStack(alignment: .leading, spacing: 4) {
-						Text(L10n.Dashboard.toGoal)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-						
-						let remaining = currentWeight - goal.targetWeightKg
-						let remainingDisplay = formatDelta(abs(remaining))
-						Text(remainingDisplay)
-							.font(.title3.bold())
-							.foregroundStyle(.blue)
-					}
-					
-					Divider()
-					
-					VStack(alignment: .leading, spacing: 4) {
-						Text(L10n.Dashboard.progress)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-						
-						let totalChange = goal.targetWeightKg - startWeight
-						let currentChange = currentWeight - startWeight
-						let progress = totalChange != 0 ? (currentChange / totalChange) * 100 : 0
-						
-						Text("\(Int(min(100, progress)))%")
-							.font(.title3.bold())
-							.foregroundStyle(.purple)
+					.fixedSize(horizontal: false, vertical: true)
+					VStack(alignment: .leading, spacing: 12) {
+						metrics(delta: delta, remaining: remaining, progress: progress)
 					}
 				}
-				.frame(maxWidth: .infinity)
-				
-				if let goalStartDate = goal.startDate as Date? {
-					let startDisplay = displayValue(startWeight)
-					let targetDisplay = displayValue(goal.targetWeightKg)
-					let dateDisplay = goalStartDate.formatted(date: .abbreviated, time: .omitted)
-					let checkInsCount = countCheckIns(since: goalStartDate)
-					
+				if expanded {
+					ProgressView(value: max(0, progress)).tint(.purple).accessibilityHidden(true)
+				} else {
 					Divider()
-					
-					HStack(spacing: 16) {
-						VStack(alignment: .leading, spacing: 4) {
-							Text(String(localized: L10n.Dashboard.progressMetaStart(startDisplay)))
-								.font(.caption)
-								.foregroundStyle(.secondary)
-							Text(String(localized: L10n.Dashboard.progressMetaTarget(targetDisplay)))
-								.font(.caption)
-								.foregroundStyle(.secondary)
-						}
-						
-						Spacer()
-						
-						VStack(alignment: .trailing, spacing: 4) {
-							Text(String(localized: L10n.Dashboard.progressMetaStartDate(dateDisplay)))
-								.font(.caption)
-								.foregroundStyle(.secondary)
-							Text(String(localized: L10n.Dashboard.progressMetaCheckIns(checkInsCount)))
-								.font(.caption)
-								.foregroundStyle(.secondary)
-						}
-					}
-					.frame(maxWidth: .infinity)
 				}
+				let stacked = typeSize.isAccessibilitySize
+				let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+				layout {
+					VStack(alignment: .leading, spacing: 4) {
+						Text(L10n.Dashboard.progressMetaStart(displayValue(startWeight)))
+						Text(L10n.Dashboard.progressMetaTarget(displayValue(goal.targetWeightKg)))
+					}
+					if !stacked { Spacer() }
+					VStack(alignment: stacked ? .leading : .trailing, spacing: 4) {
+						Text(L10n.Dashboard.progressMetaStartDate(goal.startDate.formatted(date: .abbreviated, time: .omitted)))
+						Text(L10n.Dashboard.progressMetaCheckIns(countCheckIns(since: goal.startDate)))
+					}
+				}
+				.font(.caption)
+				.foregroundStyle(Color.cardCaption)
 			} else {
 				Text(L10n.Dashboard.setGoalPrompt)
 					.font(.subheadline)
-					.foregroundStyle(.secondary)
+					.foregroundStyle(Color.cardCaption)
 			}
 		}
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.padding()
-		.background(.thinMaterial)
-		.clipShape(RoundedRectangle(cornerRadius: 16))
+		.background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 	}
-	
+
+	@ViewBuilder
+	private func metrics(delta: Double, remaining: Double, progress: Double) -> some View {
+		metric(L10n.Dashboard.fromStart, value: displayValue(delta), color: deltaColor(delta: delta, isGaining: isGaining))
+		Divider()
+		metric(L10n.Dashboard.toGoal, value: displayValue(remaining), color: .blue)
+		Divider()
+		metric(L10n.Dashboard.progress, value: progress.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .towardZero)), color: .purple)
+	}
+
+	private func metric(_ title: LocalizedStringResource, value: String, color: Color) -> some View {
+		VStack(alignment: .leading, spacing: 4) {
+			Text(title).font(.caption).foregroundStyle(Color.cardCaption)
+			Text(value).font(.title3.bold()).monospacedDigit().foregroundStyle(color.cardTint)
+		}
+		.frame(maxWidth: expanded ? .infinity : nil, alignment: .leading)
+		.accessibilityElement(children: .combine)
+	}
+
 	private func displayValue(_ kg: Double) -> String {
-		guard let unit = dataManager.settings?.preferredUnit else {
-			return String(format: "%.1f kg", kg)
-		}
-
-		let value = unit.convert(fromKg: kg)
-		let precision = dataManager.settings?.decimalPrecision ?? 1
-		return String(format: "%.*f %@", precision, value, unit.symbol as NSString)
-	}
-	
-	private func formatDelta(_ kg: Double) -> String {
-		guard let unit = dataManager.settings?.preferredUnit else {
-			return String(format: "%.1f kg", kg)
-		}
-
-		let value = unit.convert(fromKg: kg)
-		let precision = dataManager.settings?.decimalPrecision ?? 1
-		return String(format: "%.*f %@", precision, value, unit.symbol as NSString)
+		InsightFormatting.weight(kg, unit: dataManager.settings?.preferredUnit ?? .kilograms,
+								 precision: dataManager.settings?.decimalPrecision ?? 1)
 	}
 	
 	/// Determine the color for the delta based on goal direction

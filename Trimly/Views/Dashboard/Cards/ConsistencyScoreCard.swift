@@ -21,7 +21,7 @@ struct ConsistencyScoreCard: View {
 				HStack {
 					Text(L10n.Dashboard.consistencyScore)
 						.font(.subheadline)
-						.foregroundStyle(.secondary)
+						.foregroundStyle(Color.cardCaption)
 					Spacer()
 					Image(systemName: "info.circle")
 						.font(.caption)
@@ -32,14 +32,14 @@ struct ConsistencyScoreCard: View {
 					let percentage = Int(score * 100)
 					Text("\(percentage)%")
 						.font(.system(size: scoreFontSize, weight: .bold, design: .rounded))
-						.foregroundStyle(consistencyColor(score))
+						.foregroundStyle(consistencyColor(score).cardTint)
 					
 					Text(consistencyLabel(score))
 						.font(.caption)
-						.foregroundStyle(.secondary)
+						.foregroundStyle(Color.cardCaption)
 				}
 			}
-			.frame(maxWidth: .infinity)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
 			.padding()
 			.background(.thinMaterial)
 			.clipShape(RoundedRectangle(cornerRadius: 16))
@@ -70,7 +70,7 @@ struct ConsistencyScoreCard: View {
 			let label = consistencyLabel(score)
 			return "\(percentage)%, \(label)"
 		}
-		return "No data available"
+		return String(localized: L10n.Dashboard.notEnoughData)
 	}
 }
 

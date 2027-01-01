@@ -5,7 +5,9 @@ struct TimelineView: View {
     @EnvironmentObject private var deviceSettings: DeviceSettingsStore
     @State private var showingAddEntry = false
     @State private var showingFilters = false
-    @State private var selectedEntry: WeightEntry?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var visibility: NavigationSplitViewVisibility = .all
+    @State private var selection = TimelineSelection()
     @State private var editingEntry: WeightEntry?
     @State private var selectedDay: IdentifiableDate?
     @State private var searchText = ""
@@ -20,83 +22,116 @@ struct TimelineView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(groupedEntries, id: \.date) { group in
-                    Section {
-                        ForEach(group.entries) { entry in
-                            Button { selectedEntry = entry } label: {
-                                EntryRow(entry: entry,
-                                         preferredUnit: dataManager.settings?.preferredUnit ?? .kilograms,
-                                         decimalPrecision: dataManager.settings?.decimalPrecision ?? 1,
-                                         hideWeight: deviceSettings.presentation.hideWeights)
+        GeometryReader { proxy in
+            // Tall, open windows can be regular width but too narrow to keep the list visible.
+            let wide = sizeClass != .compact && proxy.size.width >= 700
+            NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: compactColumn(wide: wide)) {
+                history
+                    .overlay { if entries.isEmpty && !wide { noMatches } }
+                    .navigationSplitViewColumnWidth(min: 300, ideal: min(380, max(300, proxy.size.width * 0.42)), max: 480)
+            } detail: {
+                if let entry = selection.detail(in: entries, wide: wide, hideWeights: deviceSettings.presentation.hideWeights) {
+                    let id = entry.id
+                    EntryDetailView(entry: entry, draft: $selection.drafts[id],
+                                    onEdit: { selection.selectedID = id },
+                                    onDelete: { removeFromHistory(entry) })
+                        .id(id)
+                } else if entries.isEmpty {
+                    noMatches
+                } else {
+                    ContentUnavailableView(String(localized: L10n.EntryFeatures.selectEntry), systemImage: "list.bullet")
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+            #if os(iOS)
+            .environment(\.horizontalSizeClass, wide ? sizeClass : .compact)
+            #endif
+        }
+        .sheet(isPresented: $showingAddEntry) { AddWeightEntryView() }
+        .sheet(item: $editingEntry) { AddWeightEntryView(entry: $0, draft: $selection.drafts[$0.id]) }
+        .sheet(item: $selectedDay) {
+            EntryDayDetailView(date: $0.date, drafts: $selection.drafts, onDelete: removeFromHistory)
+        }
+        .sheet(isPresented: $showingFilters, onDismiss: {
+            if let pendingDay {
+                selectedDay = IdentifiableDate(date: pendingDay)
+                self.pendingDay = nil
+            }
+        }) { filters }
+        .task(id: queryID) { reload() }
+        .onChange(of: dataManager.dataRevision) { _, _ in reload(dataChanged: true) }
+        .alert(L10n.Common.errorTitle, isPresented: errorPresented) {
+            Button(L10n.Common.okButton, role: .cancel) { errorMessage = nil }
+        } message: { Text(errorMessage ?? "") }
+    }
+
+    private func compactColumn(wide: Bool) -> Binding<NavigationSplitViewColumn> {
+        Binding(get: { selection.selectedID == nil ? .sidebar : .detail }, set: { column in
+            if column == .sidebar && !wide { selection.selectedID = nil }
+        })
+    }
+
+    private var history: some View {
+        List(selection: $selection.selectedID) {
+            ForEach(groupedEntries, id: \.date) { group in
+                Section {
+                    ForEach(group.entries, id: \.id) { entry in
+                        NavigationLink(value: entry.id) {
+                            EntryRow(entry: entry,
+                                     preferredUnit: dataManager.settings?.preferredUnit ?? .kilograms,
+                                     decimalPrecision: dataManager.settings?.decimalPrecision ?? 1,
+                                     hideWeight: deviceSettings.presentation.hideWeights)
+                        }
+                        .accessibilityHint(Text(L10n.EntryFeatures.details))
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                deleteEntry(entry)
+                            } label: {
+                                Label(L10n.Common.deleteButton, systemImage: "trash")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(Text(L10n.EntryFeatures.details))
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    deleteEntry(entry)
+                            .accessibilityLabel(Text(L10n.Common.deleteButton))
+                            if entry.source == .manual {
+                                Button {
+                                    selection.selectedID = entry.id
+                                    editingEntry = entry
                                 } label: {
-                                    Label(L10n.Common.deleteButton, systemImage: "trash")
+                                    Label(L10n.Common.editButton, systemImage: "pencil")
                                 }
-                                .accessibilityLabel(Text(L10n.Common.deleteButton))
-                                if entry.source == .manual {
-                                    Button {
-                                        editingEntry = entry
-                                    } label: {
-                                        Label(L10n.Common.editButton, systemImage: "pencil")
-                                    }
-                                    .tint(.accentColor)
-                                    .accessibilityLabel(Text(L10n.Common.editButton))
-                                }
+                                .tint(.accentColor)
+                                .accessibilityLabel(Text(L10n.Common.editButton))
                             }
                         }
-                    } header: {
-                        DayHeader(date: group.date, entries: group.entries,
-                                  preferredUnit: dataManager.settings?.preferredUnit ?? .kilograms,
-                                  decimalPrecision: dataManager.settings?.decimalPrecision ?? 1,
-                                  dailyAggregationMode: dataManager.settings?.dailyAggregationMode ?? .latest,
-                                  hideWeight: deviceSettings.presentation.hideWeights)
                     }
+                } header: {
+                    DayHeader(date: group.date, entries: group.entries,
+                              preferredUnit: dataManager.settings?.preferredUnit ?? .kilograms,
+                              decimalPrecision: dataManager.settings?.decimalPrecision ?? 1,
+                              dailyAggregationMode: dataManager.settings?.dailyAggregationMode ?? .latest,
+                              hideWeight: deviceSettings.presentation.hideWeights)
                 }
             }
-            .searchable(text: $searchText, prompt: Text(L10n.EntryFeatures.search))
-            .navigationTitle(Text(L10n.Timeline.navigationTitle))
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showingAddEntry = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(Text(L10n.Accessibility.addWeightEntry))
-                }
-                ToolbarItem {
-                    Button { showingFilters = true } label: { Image(systemName: "line.3.horizontal.decrease") }
-                        .accessibilityLabel(Text(L10n.EntryFeatures.filters))
-                }
-            }
-            .sheet(isPresented: $showingAddEntry) { AddWeightEntryView() }
-            .sheet(item: $selectedEntry) { EntryDetailView(entry: $0) }
-            .sheet(item: $editingEntry) { AddWeightEntryView(entry: $0) }
-            .sheet(item: $selectedDay) { EntryDayDetailView(date: $0.date) }
-            .sheet(isPresented: $showingFilters, onDismiss: {
-                if let pendingDay {
-                    selectedDay = IdentifiableDate(date: pendingDay)
-                    self.pendingDay = nil
-                }
-            }) { filters }
-            .overlay {
-                if entries.isEmpty {
-                    ContentUnavailableView(
-                        String(localized: L10n.EntryFeatures.noMatches),
-                        systemImage: "magnifyingglass",
-                        description: Text(L10n.EntryFeatures.noMatchesHint)
-                    )
-                }
-            }
-            .task(id: queryID) { reload() }
-            .onChange(of: dataManager.dataRevision) { _, _ in reload() }
-            .alert(L10n.Common.errorTitle, isPresented: errorPresented) {
-                Button(L10n.Common.okButton, role: .cancel) { errorMessage = nil }
-            } message: { Text(errorMessage ?? "") }
         }
+        #if os(iOS)
+        .tint(Color.accentColor.tintForWhiteText)
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(L10n.EntryFeatures.search))
+        #else
+        .searchable(text: $searchText, prompt: Text(L10n.EntryFeatures.search))
+        #endif
+        .navigationTitle(Text(L10n.Timeline.navigationTitle))
+        .toolbar {
+            AddWeightToolbarItem(isPresented: $showingAddEntry)
+            ToolbarItem {
+                Button { showingFilters = true } label: {
+                    Label(L10n.EntryFeatures.filters, systemImage: "line.3.horizontal.decrease")
+                }
+                .accessibilityLabel(Text(L10n.EntryFeatures.filters))
+            }
+        }
+    }
+
+    private var noMatches: some View {
+        ContentUnavailableView(String(localized: L10n.EntryFeatures.noMatches), systemImage: "magnifyingglass",
+                               description: Text(L10n.EntryFeatures.noMatchesHint))
     }
 
     private var filters: some View {
@@ -162,7 +197,7 @@ struct TimelineView: View {
         Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
     }
 
-    private func reload() {
+    private func reload(dataChanged: Bool = false) {
         do {
             let end = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: endDate))
             let results = try dataManager.fetchEntries(
@@ -171,8 +206,13 @@ struct TimelineView: View {
                 includeHidden: hiddenOnly, notesOnly: notesOnly, searchText: searchText
             )
             entries = hiddenOnly ? results.filter(\.isHidden) : results
+            // Filtering changes what can be selected, not which unsaved notes still exist.
+            let storedIDs = dataChanged && !selection.drafts.isEmpty
+                ? Set(try dataManager.fetchEntries(includeHidden: true).map(\.id)) : nil
+            selection.reconcile(with: entries, storedIDs: storedIDs)
         } catch {
             entries = []
+            selection.selectedID = nil
             errorMessage = error.localizedDescription
         }
     }
@@ -184,10 +224,31 @@ struct TimelineView: View {
         }
         do {
             try dataManager.deleteEntry(entry)
+            removeFromHistory(entry)
         } catch {
             errorMessage = error.localizedDescription
         }
-        reload()
+    }
+
+    private func removeFromHistory(_ entry: WeightEntry) {
+        entries.removeAll { $0 === entry }
+        selection.reconcile(with: entries)
+    }
+}
+
+struct TimelineSelection {
+    var selectedID: UUID?
+    var drafts: [UUID: String] = [:]
+
+    /// Preview is never a list selection: collapse stays on history until someone taps or edits.
+    func detail(in entries: [WeightEntry], wide: Bool, hideWeights: Bool) -> WeightEntry? {
+        if let selectedID, let selected = entries.first(where: { $0.id == selectedID }) { return selected }
+        return wide && !hideWeights ? entries.first { !$0.isHidden } : nil
+    }
+
+    mutating func reconcile(with entries: [WeightEntry], storedIDs: Set<UUID>? = nil) {
+        if let selectedID, !entries.contains(where: { $0.id == selectedID }) { self.selectedID = nil }
+        if let storedIDs { drafts = drafts.filter { storedIDs.contains($0.key) } }
     }
 }
 
@@ -228,15 +289,17 @@ struct DayHeader: View {
             Text(date, style: .date).font(.headline)
             if !hideWeight, let weight = WeightAnalytics.aggregateByDay(entries: entries, mode: dailyAggregationMode)[WeightEntry.normalizeDate(date)] {
                 Text(L10n.Timeline.dailyValue("\(EntryInput.display(preferredUnit.convert(fromKg: weight), precision: decimalPrecision)) \(preferredUnit.symbol)"))
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline)
             }
         }
+        .foregroundStyle(Color.cardCaption)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
 struct EntryRow: View {
+    @Environment(\.backgroundProminence) private var prominence
     let entry: WeightEntry
     let preferredUnit: WeightUnit
     let decimalPrecision: Int
@@ -244,15 +307,19 @@ struct EntryRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            let weight = Group {
                 if hideWeight {
-                    Label(String(localized: L10n.Insights.privacyTitle), systemImage: "eye.slash")
+                    Label(L10n.Insights.privacyTitle, systemImage: "eye.slash")
                 } else {
-                    Text("\(EntryInput.display(preferredUnit.convert(fromKg: entry.weightKg), precision: decimalPrecision)) \(preferredUnit.symbol)")
-                        .font(.title3.bold())
+                    Text(InsightFormatting.weight(entry.weightKg, unit: preferredUnit, precision: decimalPrecision))
+                        .font(.title3.bold()).monospacedDigit()
                 }
-                Spacer()
-                Text(entry.timestamp, style: .time).foregroundStyle(.secondary)
+            }
+            let detailOpacity = prominence == .increased ? 1 : 0.72
+            let time = Text(entry.timestamp, style: .time).opacity(detailOpacity)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { weight; Spacer(); time }
+                VStack(alignment: .leading) { weight; time }
             }
             if entry.source == .healthKit {
                 Label(String(localized: L10n.Timeline.healthKitLabel), systemImage: "heart")
@@ -263,10 +330,11 @@ struct EntryRow: View {
                     .font(.caption)
             }
             if !hideWeight, let notes = entry.notes, !notes.isEmpty {
-                Text(notes).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(notes).font(.caption).opacity(detailOpacity).lineLimit(2)
             }
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

@@ -13,7 +13,7 @@ struct GoalHistoryDetailView: View {
         NavigationStack {
             List {
                 if deviceSettings.presentation.hideWeights {
-                    Text(L10n.Insights.privacyExplanation)
+                    Text(L10n.Portability.hideWeightsHint)
                 } else {
                 Section {
                     if let start = goal.startingWeightKg {
@@ -43,7 +43,7 @@ struct GoalHistoryDetailView: View {
                                 .lineStyle(StrokeStyle(dash: [4]))
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
-                        .frame(height: 240)
+                        .containerRelativeFrame(.vertical) { height, _ in min(420, max(220, height * 0.38)) }
                         .accessibilityLabel(Text(L10n.EntryFeatures.goalHistoryDetail))
                         ForEach(dailyWeights, id: \.date) { point in
                             LabeledContent(point.date.formatted(date: .abbreviated, time: .omitted), value: display(point.weight))

@@ -19,7 +19,7 @@ struct LegendItem: View {
 				.frame(width: 24, height: 4)
 			
 			Text(label)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 				.fixedSize(horizontal: true, vertical: false)
 		}
 		.fixedSize(horizontal: true, vertical: false)

@@ -110,10 +110,12 @@ struct MainTabView: View {
         .overlay {
             if let celebration = celebrationService.currentCelebration {
                 CelebrationOverlayView(celebration: celebration)
+                    .onTapGesture { celebrationService.dismissCelebration() }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(Text(L10n.Common.closeButton))
+                    .padding(16)
+                    .readablePane(maxWidth: 480)
                     .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-                    .onTapGesture {
-                        celebrationService.dismissCelebration()
-                    }
             }
         }
         .sheet(isPresented: $showingQuickLog) {
@@ -149,6 +151,32 @@ struct MainTabView: View {
     private func presentPendingQuickLog() {
         guard router.consumeQuickLog(isReady: scenePhase == .active && dataManager.settings?.hasCompletedOnboarding == true) else { return }
         showingQuickLog = true
+    }
+}
+
+struct AddWeightToolbarItem: ToolbarContent {
+    @Binding var isPresented: Bool
+
+    var body: some ToolbarContent {
+        #if os(iOS) && compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            addButton.visibilityPriority(.high)
+        } else {
+            addButton
+        }
+        #else
+        addButton
+        #endif
+    }
+
+    private var addButton: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button { isPresented = true } label: {
+                Label(L10n.Common.addWeight, systemImage: "plus")
+            }
+            .accessibilityLabel(Text(L10n.Common.addWeight))
+            .accessibilityHint(Text(L10n.Accessibility.addWeightEntryHint))
+        }
     }
 }
 

@@ -16,13 +16,13 @@ struct TrendSummaryCard: View {
 			VStack(spacing: 8) {
 				Text(L10n.Dashboard.trendTitle)
 					.font(.subheadline)
-					.foregroundStyle(.secondary)
+					.foregroundStyle(Color.cardCaption)
 				
 				Text(trend.description)
 					.font(.title3.bold())
-					.foregroundStyle(trendColor(trend))
+					.foregroundStyle(trendColor(trend).cardTint)
 			}
-			.frame(maxWidth: .infinity)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
 			.padding()
 			.background(.thinMaterial)
 			.clipShape(RoundedRectangle(cornerRadius: 16))

@@ -3,13 +3,20 @@ import SwiftUI
 struct AnalyticsDashboardView: View {
     let data: [ChartDataPoint]
     var period: WeightInsights.Period? = nil
+    var gridWidth: CGFloat?
     @EnvironmentObject private var dataManager: DataManager
+    @ScaledMetric private var statWidth: CGFloat = 150
 
     var body: some View {
         let tuples = data.map { (date: $0.date, weight: $0.weight) }
         let support = WeightInsights.support(for: tuples)
         VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+            if let gridWidth {
+                let count = min(3, max(1, Int((gridWidth + 12) / (statWidth + 12))))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: count), spacing: 12) {
+                    statisticCards(tuples, support: support)
+                }
+            } else {
                 statisticCards(tuples, support: support)
             }
             InsightSupportView(support: support, showsDetails: false)

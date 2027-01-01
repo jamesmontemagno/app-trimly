@@ -12,167 +12,80 @@ struct MonthCalendarView: View {
 	let datesWithEntries: Set<Date>
 	let weightTextProvider: (Date) -> String?
 
-	@State private var currentMonth = Date()
-	@State private var selectedDate: IdentifiableDate?
-
+	private let currentMonth = Date()
 	private let calendar = Calendar.current
-	private let daysOfWeek = ["S", "M", "T", "W", "T", "F", "S"]
-	
+
 	var body: some View {
-		VStack(spacing: 12) {
-			// Month header
-			HStack {
-				Text(monthYearString)
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.primary)
-				Spacer()
-			}
-			
-			// Days of week
-			HStack(spacing: 0) {
-				ForEach(daysOfWeek, id: \.self) { day in
-					Text(day)
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-						.frame(maxWidth: .infinity)
+		VStack(alignment: .leading, spacing: 12) {
+			Text(currentMonth, format: .dateTime.month(.wide).year())
+				.font(.subheadline.weight(.semibold))
+				.accessibilityAddTraits(.isHeader)
+
+			let symbols = calendar.veryShortStandaloneWeekdaySymbols
+			LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
+				ForEach(0..<7) { offset in
+					Text(symbols[(calendar.firstWeekday - 1 + offset) % 7])
+						.font(.caption).foregroundStyle(Color.cardCaption)
+						.accessibilityHidden(true)
 				}
-			}
-			.padding(.bottom, 4)
-			
-			// Calendar grid
-			LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 8) {
 				ForEach(calendarDays, id: \.self) { date in
-					if let date = date {
-						DayCell(
-							date: date,
-							isCurrentMonth: isInCurrentMonth(date),
-							hasEntry: hasEntry(for: date),
-							isToday: isToday(date),
-							didTap: { handleTap(on: date) }
-						)
-					} else {
-						// Empty cell for padding
-						Color.clear
-							.frame(height: 28)
-					}
+					let day = WeightEntry.normalizeDate(date)
+					DayCell(date: date, isCurrentMonth: calendar.isDate(date, equalTo: currentMonth, toGranularity: .month),
+							weight: datesWithEntries.contains(day) ? weightTextProvider(day) : nil)
 				}
 			}
 		}
-			.popover(item: $selectedDate, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) { selection in
-				Group {
-					if let weightText = weightTextProvider(WeightEntry.normalizeDate(selection.date)) {
-						VStack(alignment: .leading, spacing: 8) {
-							Text(dateString(selection.date))
-								.font(.subheadline.weight(.semibold))
-							Text(weightText)
-								.font(.title3.bold())
-						}
-						.padding()
-						.frame(maxWidth: 220)
-					} else {
-						Text(L10n.Calendar.noEntry)
-							.font(.subheadline)
-							.padding()
-					}
-				}
-				.presentationCompactAdaptation(.popover)
-			}
 	}
-	
-	private var monthYearString: String {
-		let formatter = DateFormatter()
-		formatter.dateFormat = "MMMM yyyy"
-		return formatter.string(from: currentMonth)
-	}
-	
-	private var calendarDays: [Date?] {
+
+	private var calendarDays: [Date] {
 		guard let monthInterval = calendar.dateInterval(of: .month, for: currentMonth),
 			  let monthFirstWeek = calendar.dateInterval(of: .weekOfMonth, for: monthInterval.start) else {
 			return []
 		}
 		
-		var days: [Date?] = []
-		let startDate = monthFirstWeek.start
-		
-		// Calculate the number of weeks we need to display
-		let numberOfDays = calendar.dateComponents([.day], from: monthFirstWeek.start, to: monthInterval.end).day ?? 0
-		let numberOfWeeks = Int(ceil(Double(numberOfDays + 1) / 7.0))
-		
-		for weekOffset in 0..<numberOfWeeks {
-			for dayOffset in 0..<7 {
-				let totalOffset = weekOffset * 7 + dayOffset
-				if let date = calendar.date(byAdding: .day, value: totalOffset, to: startDate) {
-					days.append(date)
-				}
-			}
-		}
-		
-		return days
-	}
-	
-	private func isInCurrentMonth(_ date: Date) -> Bool {
-		calendar.isDate(date, equalTo: currentMonth, toGranularity: .month)
-	}
-	
-	private func hasEntry(for date: Date) -> Bool {
-		let normalizedDate = WeightEntry.normalizeDate(date)
-		return datesWithEntries.contains(normalizedDate)
-	}
-	
-	private func isToday(_ date: Date) -> Bool {
-		calendar.isDateInToday(date)
-	}
-
-	private func handleTap(on date: Date) {
-		guard hasEntry(for: date) else { return }
-		selectedDate = IdentifiableDate(date: date)
-	}
-
-	private func dateString(_ date: Date) -> String {
-		let formatter = DateFormatter()
-		formatter.dateStyle = .medium
-		formatter.timeStyle = .none
-		return formatter.string(from: date)
+		let start = monthFirstWeek.start
+		let dayCount = calendar.dateComponents([.day], from: start, to: monthInterval.end).day ?? 0
+		let weeks = (dayCount + 6) / 7
+		return (0..<(weeks * 7)).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
 	}
 }
 
 private struct DayCell: View {
 	let date: Date
 	let isCurrentMonth: Bool
-	let hasEntry: Bool
-	let isToday: Bool
-	let didTap: () -> Void
-	
-	private let calendar = Calendar.current
-	
+	let weight: String?
+	@State private var showingWeight = false
+
 	var body: some View {
-		Button(action: didTap) {
-			ZStack {
-				if isToday {
-					Circle()
-						.strokeBorder(Color.blue, lineWidth: 1.5)
-						.frame(width: 28, height: 28)
-				}
-
-				Text("\(calendar.component(.day, from: date))")
-					.font(.caption)
-					.foregroundStyle(isCurrentMonth ? .primary : .tertiary)
-					.frame(width: 28, height: 28)
-
-				if hasEntry && isCurrentMonth {
-					VStack {
-						Spacer()
-						Circle()
-							.fill(Color.green)
-							.frame(width: 4, height: 4)
-							.offset(y: 8)
+		Button { showingWeight = true } label: {
+			VStack(spacing: 2) {
+				Text(date, format: .dateTime.day())
+					.font(.subheadline.monospacedDigit())
+					.lineLimit(1).minimumScaleFactor(0.5)
+					.foregroundStyle(isCurrentMonth ? .primary : .secondary)
+					.frame(maxWidth: .infinity, minHeight: 32)
+					.background {
+						if Calendar.current.isDateInToday(date) {
+							Circle().strokeBorder(Color.accentColor, lineWidth: 1.5)
+						}
 					}
-					.frame(height: 28)
-				}
+				Circle().fill(weight == nil ? Color.clear : Color.green.cardTint).frame(width: 5, height: 5)
 			}
+			.frame(maxWidth: .infinity, minHeight: 44)
+			.contentShape(Rectangle())
 		}
 		.buttonStyle(.plain)
-		.frame(height: 28)
+		.disabled(weight == nil)
+		.accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).month().day().year()))
+		.accessibilityValue(weight ?? String(localized: L10n.Calendar.noEntry))
+		.popover(isPresented: $showingWeight) {
+			VStack(alignment: .leading, spacing: 8) {
+				Text(date, format: .dateTime.month().day().year()).font(.subheadline)
+				Text(weight ?? String(localized: L10n.Calendar.noEntry)).font(.title3.bold())
+			}
+			.padding().fixedSize(horizontal: false, vertical: true)
+			.presentationCompactAdaptation(.popover)
+		}
 	}
 }
 

@@ -11,94 +11,61 @@ struct ChartsView: View {
     @State private var showingMAInfo = false
     @State private var showingEMAInfo = false
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if deviceSettings.presentation.hideWeights {
-                        ContentUnavailableView(
-                            String(localized: L10n.Portability.hideWeights),
-                            systemImage: "eye.slash",
-                            description: Text(L10n.Portability.hideWeightsHint)
-                        )
+            let hidden = deviceSettings.presentation.hideWeights
+            let period = hidden ? nil : self.period
+            let data = period.map(points(in:)) ?? []
+            let hasHistory = !hidden && (!data.isEmpty || !allData.isEmpty)
+            AdaptivePage(separatesTabletop: hasHistory) { space in
+                VStack(alignment: .leading, spacing: 16) {
+                    if hidden {
+                        ContentUnavailableView(String(localized: L10n.Portability.hideWeights), systemImage: "eye.slash",
+                                               description: Text(L10n.Portability.hideWeightsHint))
+                            .frame(width: space.headingWidth)
                     } else {
-                    rangeControls
-                    if let period {
-                        let data = points(in: period)
-                        if data.isEmpty {
-                            ContentUnavailableView(String(localized: L10n.Charts.noDataTitle),
-                                                   systemImage: "chart.xyaxis.line",
+                        if space.pane != .lower { header(in: space) }
+                        if let period, !data.isEmpty {
+                            chartSection(data: data, period: period, space: space)
+                        } else if period == nil && space.pane != .lower {
+                            Text(selectedRange == .sinceGoal ? L10n.Insights.noGoalRange : L10n.Insights.invalidRange)
+                                .foregroundStyle(.secondary).frame(width: space.headingWidth)
+                        } else if space.pane != .lower {
+                            ContentUnavailableView(String(localized: L10n.Charts.noDataTitle), systemImage: "chart.xyaxis.line",
                                                    description: Text(L10n.Charts.noDataDescription))
-                        } else {
-                            Text(L10n.Insights.weightTrend)
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .accessibilityAddTraits(.isHeader)
-                            chartSection(data: data, period: period)
+                                .frame(width: space.headingWidth)
+                                .frame(minHeight: hasHistory ? 0 : max(0, space.height - 128))
                         }
-                    } else {
-                        Text(selectedRange == .sinceGoal ? L10n.Insights.noGoalRange : L10n.Insights.invalidRange)
-                            .foregroundStyle(.secondary)
-                    }
-                    RecapCard()
-                    GoalPaceCard()
+                        if space.pane != .upper && hasHistory {
+                            CardRows(space: space) {
+                                RecapCard()
+                                GoalPaceCard()
+                            }
+                        }
                     }
                 }
-                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationTitle(Text(L10n.Charts.navigationTitle))
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showingAddEntry = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(Text(L10n.Common.addWeight))
-                        .accessibilityHint(Text(L10n.Accessibility.addWeightEntryHint))
-                }
+                AddWeightToolbarItem(isPresented: $showingAddEntry)
                 ToolbarItem(placement: .automatic) {
-                    Button { showingSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                        .accessibilityLabel(Text(L10n.Charts.settingsButton))
-                        .accessibilityHint(Text(L10n.Accessibility.opensChartSettings))
+                    Button { showingSettings = true } label: {
+                        Label(L10n.Charts.settingsButton, systemImage: "slider.horizontal.3")
+                    }
+                    .accessibilityLabel(Text(L10n.Charts.settingsButton))
+                    .accessibilityHint(Text(L10n.Accessibility.opensChartSettings))
                 }
             }
             .sheet(isPresented: $showingAddEntry) { AddWeightEntryView() }
             .sheet(isPresented: $showingSettings) { ChartSettingsView() }
+            .onChange(of: data.map(\.date)) { _, dates in
+                if let selectedDate, !dates.contains(selectedDate) { self.selectedDate = nil }
+            }
         }
         .onChange(of: selectedRange) { _, _ in selectedDate = nil }
-        .onChange(of: dataManager.dataRevision) { _, _ in selectedDate = nil }
-    }
-
-    private var rangeControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Picker(String(localized: L10n.Charts.rangePicker), selection: $selectedRange) {
-                ForEach(primaryRanges, id: \.self) { range in
-                    Text(range.displayName).tag(range)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(minHeight: 44)
-            .accessibilityLabel(Text(L10n.Charts.rangePicker))
-        }
-    }
-
-    private var primaryRanges: [ChartRange] {
-        [.week, .month, .quarter, .year]
-    }
-
-    private func chartSection(data: [ChartDataPoint], period: WeightInsights.Period) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 16) {
-                chartPlot(data: data, period: period)
-                    .frame(minWidth: 420, maxWidth: .infinity)
-                AnalyticsDashboardView(data: data, period: period)
-                    .frame(width: 260)
-            }
-
-            VStack(alignment: .leading, spacing: 16) {
-                chartPlot(data: data, period: period)
-                AnalyticsDashboardView(data: data, period: period)
-            }
-        }
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .alert(String(localized: L10n.Charts.maInfoTitle), isPresented: $showingMAInfo) {
             Button(String(localized: L10n.Common.okButton), role: .cancel) {}
         } message: {
@@ -111,11 +78,62 @@ struct ChartsView: View {
         }
     }
 
-    private func chartPlot(data: [ChartDataPoint], period: WeightInsights.Period) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+    @ViewBuilder
+    private func header(in space: PageSpace) -> some View {
+        let title = Text(L10n.Insights.weightTrend).font(.headline).accessibilityAddTraits(.isHeader)
+        let picker = Picker(String(localized: L10n.Charts.rangePicker), selection: $selectedRange) {
+            ForEach([ChartRange.week, .month, .quarter, .year], id: \.self) { range in
+                Text(range.displayName).tag(range)
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityLabel(Text(L10n.Charts.rangePicker))
+
+        if space.width >= 520 && !typeSize.isAccessibilitySize {
+            HStack {
+                title
+                Spacer()
+                picker.pickerStyle(.segmented)
+                    .frame(width: min(420, space.columns?.trailing ?? space.width * 0.64))
+            }
+        } else {
+            if typeSize.isAccessibilitySize { picker.pickerStyle(.menu) }
+            else { picker.pickerStyle(.segmented) }
+            title
+        }
+    }
+
+    @ViewBuilder
+    private func chartSection(data: [ChartDataPoint], period: WeightInsights.Period, space: PageSpace) -> some View {
+        if let columns = space.columns, space.pane == .whole {
+            let statsWidth = columns.isDivided ? columns.trailing : space.width * 0.29
+            let plotWidth = space.width - columns.gap - statsWidth
+            // Let the plot trade height with the legend and the selected entry, not the statistics.
+            let rowHeight = data.count == 1 ? 0 : min(660, plotWidth + 64, max(0, space.height - 64))
+            HStack(alignment: .top, spacing: columns.gap) {
+                chartPlot(data: data, period: period, height: 240)
+                    .frame(width: plotWidth)
+                    .frame(minHeight: rowHeight)
+                AnalyticsDashboardView(data: data, period: period)
+                    .frame(width: statsWidth)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            if space.pane != .lower {
+                let height = space.height < 440 ? max(140, space.height - 228) : min(440, max(300, space.width * 0.64))
+                chartPlot(data: data, period: period, height: height)
+            }
+            if space.pane != .upper {
+                AnalyticsDashboardView(data: data, period: period, gridWidth: space.width)
+            }
+        }
+    }
+
+    private func chartPlot(data: [ChartDataPoint], period: WeightInsights.Period, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             WeightChartPlot(
                 data: data, movingAverage: movingAverage(in: period), ema: ema(in: period),
-                notesDays: notesDays, range: selectedRange, selectedDate: $selectedDate
+                notesDays: notesDays, range: selectedRange, height: height, selectedDate: $selectedDate
             )
             if dataManager.settings?.showMovingAverage == true || dataManager.settings?.showEMA == true {
                 ChartLegend(
@@ -125,6 +143,8 @@ struct ChartsView: View {
                 )
             }
         }
+        .padding()
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var allData: [WeightInsights.DailyWeight] {

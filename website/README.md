@@ -30,6 +30,24 @@ npm run preview
 npm run lint
 ```
 
+## iPhone Duo and iPad screenshots
+
+These English (US) simulator captures use fictional measurements, notes and a goal. Today shows different arrangements of the app's customizable cards. Each scene is available in **light** and **dark**:
+
+- [Native originals](../appstore/screenshots/en-US/): `<device>/<scene>-<appearance>.png`. Unframed sRGB images with no alpha channel.
+- Website copies: `/screenshots/<appearance>/<device>-<scene>.webp` ([light](./public/screenshots/light/), [dark](./public/screenshots/dark/)). Downsampled to a 1,440 px long edge, then encoded losslessly. Use the dimensions below to preserve the aspect ratio.
+
+| Device | Scenes | Original (px) | Website (px) |
+| --- | --- | --- | --- |
+| `iphone-duo-open` | `today`, `chart-entry`, `chart-month`, `timeline`, `achievements` | 2853 × 2007 | 1440 × 1013 |
+| `iphone-duo-closed` | `today` | 1398 × 2034 | 990 × 1440 |
+| `ipad-13` (landscape) | `today`, `timeline`, `achievements` | 2752 × 2064 | 1440 × 1080 |
+| `ipad-13` (portrait) | `today-portrait`, `chart-month-portrait` | 2064 × 2752 | 1080 × 1440 |
+
+For example, [Today on the open Duo](./public/screenshots/dark/iphone-duo-open-today.webp) pairs with [the closed view](./public/screenshots/dark/iphone-duo-closed-today.webp). [Today on iPad](./public/screenshots/light/ipad-13-today.webp) includes the calendar and goal pace.
+
+For **promotional App Store screenshots with headlines**, see the [Duo and iPad upload order and regeneration instructions](../appstore/AppStoreListing.md#promotional-screenshots-english-us). The [older framed artwork](./public/screenshots/app-store/) is unchanged.
+
 ## SEO Optimization
 
 This website has been fully optimized for search engines. See [SEO_GUIDE.md](./SEO_GUIDE.md) for details on:

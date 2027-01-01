@@ -1,206 +1,168 @@
-import type { ComponentType } from 'react'
-import { motion } from 'framer-motion'
-import {
-  Shield,
-  Cloud,
-  Scale,
-  TrendingUp,
-  Target,
-  Activity,
-  Bell,
-  Trophy,
-  Download,
-  ArrowRight
-} from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUpRight, ZoomIn } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
-type LandingPageProps = {
-  resolvedTheme: 'light' | 'dark'
-  onLearnMore: () => void
+type Appearance = 'light' | 'dark'
+
+export function AppStoreLink({ compact = false }: { compact?: boolean }) {
+  return (
+    <a
+      href="https://apps.apple.com/us/app/weigh/id6755896878"
+      className={compact ? 'store-link' : 'store-button'}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {compact ? 'Download' : 'Download on the App Store'}
+      <ArrowUpRight size={20} aria-hidden="true" />
+      {compact && <span className="visually-hidden">My Weight on the App Store</span>}
+    </a>
+  )
 }
 
-type Feature = {
-  Icon: ComponentType<{ className?: string }>
-  title: string
-  description: string
+const folded = {
+  label: 'Folded Duo', device: 'iphone-duo-closed', width: 990, height: 1440,
+  today: 'Today on the folded iPhone Duo stacks your weight, goal progress and seven-day chart.'
+}
+const open = {
+  label: 'Open Duo', device: 'iphone-duo-open', width: 1440, height: 1013,
+  today: 'Today on the open iPhone Duo shows your weight and goal progress beside a larger seven-day chart.'
+}
+const ipad = {
+  label: 'iPad', device: 'ipad-13', width: 1440, height: 1080,
+  today: 'Today on iPad shows your weight and weekly trend above a calendar of weigh-ins and your pace toward your goal.'
 }
 
-const features: Feature[] = [
-  {
-    Icon: Shield,
-    title: 'Private by Design',
-    description: 'My Weight keeps every entry on your device with end-to-end privacy. No accounts, no tracking—ever.'
-  },
-  {
-    Icon: Cloud,
-    title: 'Optional iCloud Backup',
-    description: 'Enable secure, encrypted iCloud sync when you want to keep your history backed up across Apple devices.'
-  },
-  {
-    Icon: Scale,
-    title: 'Multi-Entry Logging',
-    description: 'Log as often as you like and let My Weight handle daily normalization and insights.'
-  },
-  {
-    Icon: TrendingUp,
-    title: 'Advanced Analytics',
-    description: 'Spot trends with SMA, EMA, linear regression, and volatility-aware projections.'
-  },
-  {
-    Icon: Target,
-    title: 'Goal Tracking',
-    description: 'Set smart goals and see how each weigh-in moves you closer with actionable timelines.'
-  },
-  {
-    Icon: Activity,
-    title: 'HealthKit Integration',
-    description: 'Import or export with Apple Health to keep your wellness data perfectly aligned.'
-  },
-  {
-    Icon: Bell,
-    title: 'Smart Reminders',
-    description: 'Build consistent routines with adaptive nudges that respect your schedule.'
-  },
-  {
-    Icon: Trophy,
-    title: 'Celebrations & Achievements',
-    description: 'Stay motivated with milestones, streak celebrations, and plateau detection insights.'
-  }
-]
-
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1
-    }
-  }
+function Screenshot({ src, width, height, alt, priority = false }: {
+  src: string
+  width: number
+  height: number
+  alt: string
+  priority?: boolean
+}) {
+  return (
+    <a
+      className="screen"
+      style={{ aspectRatio: `${width} / ${height}` }}
+      href={src}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="View full size in a new tab"
+    >
+      <img
+        src={src} width={width} height={height} alt={alt}
+        loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'}
+      />
+      <span className="zoom" aria-hidden="true"><ZoomIn size={20} /></span>
+      <span className="visually-hidden">View full size in a new tab</span>
+    </a>
+  )
 }
 
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0
-  }
+function ReleasePreview({ appearance }: { appearance: Appearance }) {
+  const [display, setDisplay] = useState(open)
+  const images = `${import.meta.env.BASE_URL}screenshots/${appearance}`
+
+  return (
+    <section id="coming-in-2" className="preview" tabIndex={-1} aria-labelledby="preview-title">
+      <div className="today">
+        <div className="container today-layout">
+          <div className="today-copy">
+            <h2 id="preview-title">Coming in <span>2.0</span></h2>
+            <h3>Weigh in. <span>Unfold your week.</span></h3>
+            <p>On iPad and the open iPhone Duo, Today can show your weight and goal progress beside a chart of the past week.</p>
+            <fieldset className="display-picker">
+              <legend className="visually-hidden">Preview Today on</legend>
+              {[folded, open, ipad].map(option => (
+                <label key={option.device}>
+                  <input
+                    className="visually-hidden" type="radio" name="display" value={option.device}
+                    checked={display === option} onChange={() => setDisplay(option)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <p className="sample">All screens show sample data.</p>
+          </div>
+          <div className="screen-stage">
+            <svg className="scale-dial" viewBox="0 0 1000 1000" aria-hidden="true">
+              <circle cx="500" cy="500" r="465" pathLength="360" strokeWidth="36" strokeDasharray="0.36 7.64" />
+              <circle cx="500" cy="500" r="474" pathLength="360" strokeWidth="18" strokeDasharray="0.24 7.76" strokeDashoffset="4" />
+            </svg>
+            <Screenshot src={`${images}/${display.device}-today.webp`} width={display.width} height={display.height} alt={display.today} priority />
+          </div>
+        </div>
+      </div>
+
+      <div className="container preview-details">
+        <article>
+          <div className="screen-stage">
+            <Screenshot
+              src={`${images}/iphone-duo-open-chart-entry.webp`} width={open.width} height={open.height}
+              alt="Charts on iPhone Duo shows a selected weigh-in and its note above the plot, with weekly statistics alongside."
+            />
+          </div>
+          <h3>Keep your place in Charts.</h3>
+          <p>Slide across the plot to find a weigh-in, then scroll down for your recap. Your selected point and its note stay with you as you fold or resize.</p>
+        </article>
+        <article>
+          <div className="screen-stage">
+            <Screenshot
+              src={`${images}/ipad-13-timeline.webp`} width={ipad.width} height={ipad.height}
+              alt="Timeline on iPad shows a list of weigh-ins beside the selected measurement, its note and editing options."
+            />
+          </div>
+          <h3>Edit notes beside your history.</h3>
+          <p>Pick a weigh-in in Timeline to see its details alongside the list. Narrow the window and your draft stays with that entry. Privacy mode hides both weights and notes.</p>
+        </article>
+        <div className="readability">
+          <span aria-hidden="true">Aa</span>
+          <div>
+            <h3>More room for larger text</h3>
+            <p>Stronger contrast makes labels easier to read. Screens like Achievements rearrange to fit your text size and window.</p>
+          </div>
+          <a href={`${images}/ipad-13-achievements.webp`} target="_blank" rel="noopener noreferrer">
+            See Achievements on iPad <ArrowUpRight size={18} aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+    </section>
+  )
 }
 
-// Helper function to get descriptive alt text for screenshots
-const getScreenshotAlt = (screenName: string): string => {
-  const descriptions: Record<string, string> = {
-    'dashboard': 'weight tracking overview',
-    'analytics': 'detailed charts and trends',
-    'add-entry': 'weight entry form'
-  }
-  const displayName = screenName.replace('-', ' ')
-  const description = descriptions[screenName] || displayName
-  return `My Weight ${displayName} screen showing ${description}`
-}
-
-const LandingPage = ({ resolvedTheme, onLearnMore }: LandingPageProps) => {
+export default function LandingPage({ resolvedTheme }: { resolvedTheme: Appearance }) {
   return (
     <>
-      <section className="hero section" aria-label="Hero section">
-        <div className="container">
-          <motion.div
-            className="hero-content"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <h1 className="hero-title">
-              Private, secure weight tracking <span className="gradient-text">with no account required</span>
-            </h1>
-            <p className="hero-subtitle">
-              My Weight keeps your progress safe on-device by default, with optional encrypted iCloud backup when you want it.
-              Understand trends without the noise thanks to clear analytics, smart goals, and encouraging feedback.
-            </p>
-            <div className="hero-highlights" role="list">
-              <span className="hero-highlight-pill" role="listitem">Private &amp; secure</span>
-              <span className="hero-highlight-pill" role="listitem">No account required</span>
-              <span className="hero-highlight-pill" role="listitem">Optional iCloud backup</span>
-            </div>
-            <div className="hero-buttons">
-              <a 
-                href="https://apps.apple.com/us/app/weigh/id6755896878" 
-                className="btn btn-primary" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                aria-label="Download My Weight on the App Store"
-              >
-                <Download size={20} aria-hidden="true" />
-                Download on App Store
-              </a>
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
-                onClick={onLearnMore}
-                aria-label="Learn more about My Weight features"
-              >
-                Learn more <ArrowRight size={18} aria-hidden="true" />
-              </button>
-            </div>
-          </motion.div>
+      <div className="container hero">
+        <div>
+          <h1>Your weight, <span>kept private.</span></h1>
+          <p>Log weigh-ins and follow your trend on iPhone, iPad and Mac. No account required.</p>
         </div>
-      </section>
+        <AppStoreLink />
+      </div>
 
-      <section id="features" className="features section" aria-label="App features">
-        <div className="container">
-          <div className="section-header">
-            <h2>Everything you need to stay on track</h2>
-            <p>Powerful tools wrapped in a beautiful, native design.</p>
+      <ReleasePreview appearance={resolvedTheme} />
+
+      <section id="features" className="section" tabIndex={-1} aria-labelledby="features-title">
+        <div className="container features">
+          <div>
+            <h2 id="features-title">Available now</h2>
+            <p>Keep your history on your device or sync it privately through iCloud. No ads or trackers. <Link to="/privacy">Read our privacy policy</Link>.</p>
+            <AppStoreLink />
+            <p className="price">Free to download, with an optional Pro upgrade.</p>
           </div>
-
-          <motion.div
-            className="grid grid-3 features-grid"
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: '-100px' }}
-          >
-            {features.map((feature) => (
-              <motion.article key={feature.title} className="feature-card" variants={itemVariants}>
-                <div className="feature-icon" aria-hidden="true">
-                  <feature.Icon className="w-6 h-6" />
-                </div>
-                <h3>{feature.title}</h3>
-                <p>{feature.description}</p>
-              </motion.article>
-            ))}
-          </motion.div>
-        </div>
-      </section>
-
-      <section className="screenshots section" aria-label="App screenshots">
-        <div className="container">
-          <div className="section-header">
-            <h2>Beautifully Designed</h2>
-            <p>Clean, modern interface that feels right at home on your device.</p>
-          </div>
-
-          <div className="screenshots-grid">
-            {['dashboard', 'analytics', 'add-entry'].map((name) => (
-              <figure className="screenshot-frame" key={name}>
-                <img
-                  key={`${name}-${resolvedTheme}`}
-                  src={`${import.meta.env.BASE_URL}screenshots/${resolvedTheme}/${name}.png`}
-                  alt={getScreenshotAlt(name)}
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                    e.currentTarget.parentElement?.classList.add('placeholder')
-                    if (e.currentTarget.parentElement) {
-                      e.currentTarget.parentElement.innerHTML = `<span>${name.replace('-', ' ')}</span>`
-                    }
-                  }}
-                />
-              </figure>
-            ))}
-          </div>
+          <dl>
+            <dt>Daily weigh-ins</dt>
+            <dd>Log more than once a day, add notes and choose how to summarize each day.</dd>
+            <dt>Trends and goals</dt>
+            <dd>Use moving averages to see past daily swings, spot plateaus and estimate when you’ll reach a goal.</dd>
+            <dt>Reminders and milestones</dt>
+            <dd>Set reminders around your routine and celebrate logging streaks and progress toward your goal.</dd>
+            <dt>Apple Health with Pro</dt>
+            <dd>Import weights from Apple Health or save new weigh-ins to Health with your permission.</dd>
+          </dl>
         </div>
       </section>
     </>
   )
 }
-
-export default LandingPage

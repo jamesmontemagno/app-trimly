@@ -133,7 +133,7 @@ xcodebuild -scheme TrimTally \
 
 ## Features Implementation Status
 
-### Version 1.3 (Current)
+### Version 2.0 (Current)
 
 - [x] Core SwiftData models (WeightEntry, Goal, AppSettings)
 - [x] Multi-entry per day logging with daily aggregation controls
@@ -152,6 +152,7 @@ xcodebuild -scheme TrimTally \
 - [x] CSV mapping/import review, actual file export, and PDF progress reports
 - [x] Quick-log routing, Shortcuts, macOS menu command, and accessory widgets
 - [x] Shareable check-in cards with 7-day, 14-day, and 30-day periods
+- [x] Adaptive iPad and iPhone Duo layouts with side-by-side dashboard cards, larger charts, and split-view history
 
 ### Future Enhancements
 

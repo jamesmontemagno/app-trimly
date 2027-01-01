@@ -1,6 +1,6 @@
 # My Weight - Project Status
 
-**Version:** 1.3
+**Version:** 2.0
 **Status:** ✅ Feature-complete & production-ready
 
 This file is a concise status snapshot. For full details, see:

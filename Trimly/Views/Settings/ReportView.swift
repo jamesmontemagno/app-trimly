@@ -399,6 +399,8 @@ struct ShareCheckInView: View {
                             includeGoal: includeGoal
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(maxWidth: portrait ? 380 : 500)
+                        .frame(maxWidth: .infinity)
                     }
                 } header: {
                     Text(L10n.Portability.shareCheckInSubtitle)

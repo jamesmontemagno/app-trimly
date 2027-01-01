@@ -61,6 +61,7 @@ struct SettingsView: View {
 	private var settingsNavigation: some View {
 		NavigationStack {
 			settingsContent
+				.readablePane(maxWidth: 720)
 				.scrollIndicators(.hidden)
 				.background(Color.clear)
 				.navigationTitle(Text(L10n.Settings.navigationTitle))
@@ -798,6 +799,7 @@ struct SettingsView: View {
 					}
 				}
 				.padding(.vertical, 6)
+				.contentShape(Rectangle())
 			)
 		}
 	}

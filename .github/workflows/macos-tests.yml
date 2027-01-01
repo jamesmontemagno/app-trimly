@@ -33,26 +33,30 @@ jobs:
         run: xcodebuild -scheme TrimTally -destination "platform=macOS,arch=arm64" -only-testing:TrimTallyTests CODE_SIGNING_ALLOWED=NO test
 
   tests-ios:
-    runs-on: macos-26
+    runs-on: xcode-27
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Select Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '26'
+      - name: Verify the iOS SDK supports full-display iPhone Duo layouts
+        run: |
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "iOS Simulator SDK: $sdk"
+          if [[ "$(printf '%s\n27.1\n' "$sdk" | sort -V | head -1)" != "27.1" ]]; then
+            echo "::error::Expected the iOS 27.1 SDK or later, found $sdk"
+            exit 1
+          fi
 
       - name: Select iOS simulator
         id: simulator
         run: |
           simulator_id="$(xcrun simctl list devices available --json | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS"))]
-            | sort_by(.key)
-            | reverse
+            [.devices | to_entries[] | select(.key | contains(".iOS-"))]
+            | sort_by(.key | split("-")[1:3] | map(tonumber)) | reverse
             | map(.value[] | select(.name | startswith("iPhone")))
-            | first.udid // empty
+            | (first(.[] | select(.name | contains("Duo"))) // first).udid // empty
           ')"
           if [[ -z "$simulator_id" || "$simulator_id" == "null" ]]; then
             echo "No available iPhone simulator was found." >&2

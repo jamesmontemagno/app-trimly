@@ -33,9 +33,12 @@ struct AddWeightEntryView: View {
 		case notes
 	}
 
-	init(entry: WeightEntry? = nil, initialDate: Date? = nil) {
+	@Binding private var draft: String?
+
+	init(entry: WeightEntry? = nil, initialDate: Date? = nil, draft: Binding<String?> = .constant(nil)) {
 		self.entry = entry
 		self.initialDate = initialDate
+		self._draft = draft
 	}
     
 	var body: some View {
@@ -55,9 +58,6 @@ struct AddWeightEntryView: View {
 									.keyboardType(.decimalPad)
 								#endif
 									.font(.system(size: weightFontSize, weight: .bold, design: .rounded))
-									.task {
-										focusedField = .weight
-									}
 									.frame(maxWidth: .infinity, alignment: .leading)
 									.focused($focusedField, equals: .weight)
 									.accessibilityLabel(String(localized: L10n.Accessibility.weightValue))
@@ -131,7 +131,9 @@ struct AddWeightEntryView: View {
 							.accessibilityHint(String(localized: L10n.Accessibility.notesHint))
 					}
 				}
-				.padding(24)
+				.padding(20)
+				.frame(maxWidth: 620)
+				.frame(maxWidth: .infinity)
 			}
 #if os(iOS)
 			.scrollDismissesKeyboard(.interactively)
@@ -181,10 +183,11 @@ struct AddWeightEntryView: View {
 			.task {
 				guard !didLoad else { return }
 				didLoad = true
+				focusedField = .weight
 				entryUnit = dataManager.settings?.preferredUnit ?? .kilograms
 				if let entry {
 					selectedDate = entry.timestamp
-					notes = entry.notes ?? ""
+					notes = draft ?? entry.notes ?? ""
 					weightText = EntryInput.display(
 						entryUnit.convert(fromKg: entry.weightKg), precision: dataManager.settings?.decimalPrecision ?? 1
 					)
@@ -210,6 +213,7 @@ struct AddWeightEntryView: View {
     
 	@MainActor
 	private func saveEntry() async {
+		guard !isSaving, !hasSaved else { return }
 		guard let weight = EntryInput.weight(weightText) else {
 			errorMessage = String(localized: L10n.AddEntry.errorInvalidWeight)
 			showingError = true
@@ -238,6 +242,7 @@ struct AddWeightEntryView: View {
 			focusedField = nil
 			if let entry {
 				try dataManager.updateEntry(entry, weightKg: weightKg, timestamp: selectedDate, unit: unit, notes: notes.isEmpty ? nil : notes)
+				draft = nil
 			} else {
 				try dataManager.addWeightEntry(weightKg: weightKg, timestamp: selectedDate, unit: unit, notes: notes.isEmpty ? nil : notes)
 			}

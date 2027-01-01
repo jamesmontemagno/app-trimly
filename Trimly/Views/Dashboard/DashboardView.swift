@@ -28,45 +28,42 @@ struct DashboardView: View {
 	
 	var body: some View {
 		NavigationStack {
-			ScrollView {
-				VStack(spacing: 24) {
-					if deviceSettings.presentation.hideWeights {
-						Text(L10n.Insights.privacyExplanation)
-							.font(.caption).foregroundStyle(.secondary)
+			let days = visibleLoggingDays
+			let settings = deviceSettings.presentation
+			let items = DashboardItems(presentation: settings, showsConsistency: days >= 7,
+									   showsPlateau: plateauService.currentPlateau != nil)
+			let empty = days == 0 && !settings.hideWeights && !settings.dashboardCards.isEmpty
+			AdaptivePage(separatesTabletop: !empty && items.cards.first == .today && items.cards.count > 1) { space in
+				if empty {
+					ContentUnavailableView {
+						Label(dataManager.hasAnyEntries() ? L10n.EntryFeatures.noMatches : L10n.Dashboard.noEntries,
+							  systemImage: "scalemass")
+					} description: {
+						if dataManager.isAwaitingInitialCloudSync { Text(L10n.Dashboard.icloudSyncLoading) }
+					} actions: {
+						Button(L10n.Common.addWeight) { showingAddEntry = true }
+							.buttonStyle(.borderedProminent)
+							.controlSize(.large)
+							.accessibilityLabel(Text(L10n.Common.addWeight))
 					}
-					if deviceSettings.presentation.dashboardCards.isEmpty {
-						Text(L10n.Insights.noCards).foregroundStyle(.secondary)
-					}
-					ForEach(deviceSettings.presentation.dashboardCards) { card in
-						if deviceSettings.presentation.hideWeights && card != .consistency {
-							privacyPlaceholder(for: card)
-						} else {
-							dashboardCard(card)
-						}
-					}
+					.frame(width: space.headingWidth)
+					.frame(maxWidth: .infinity, minHeight: max(0, space.height - 32), alignment: .leading)
+				} else {
+					cards(items, in: space)
 				}
-				.padding()
 			}
 			.navigationTitle(Text(L10n.Dashboard.navigationTitle))
 			.toolbar {
-				ToolbarItem(placement: .primaryAction) {
-					Button {
-						showingAddEntry = true
-					} label: {
-						Image(systemName: "plus")
-					}
-					.accessibilityLabel(Text(L10n.Common.addWeight))
-					.accessibilityHint(Text(L10n.Accessibility.addWeightEntryHint))
-				}
+				AddWeightToolbarItem(isPresented: $showingAddEntry)
 				ToolbarItem(placement: .automatic) {
 					Button { showingCustomization = true } label: {
-						Image(systemName: "slider.horizontal.3")
+						Label(L10n.Insights.customize, systemImage: "slider.horizontal.3")
 					}
 					.accessibilityLabel(Text(L10n.Insights.customize))
 				}
 				ToolbarItem(placement: .automatic) {
 					Button { showingShareCheckIn = true } label: {
-						Image(systemName: "square.and.arrow.up")
+						Label(L10n.Portability.shareCheckIn, systemImage: "square.and.arrow.up")
 					}
 					.accessibilityLabel(Text(L10n.Portability.shareCheckIn))
 				}
@@ -101,24 +98,55 @@ struct DashboardView: View {
 	
 	// MARK: - Helpers
 
+	private func cards(_ items: DashboardItems, in space: PageSpace) -> some View {
+		let spacing: CGFloat = space.columns == nil && space.pane == .whole ? 24 : 16
+		return VStack(alignment: .leading, spacing: spacing) {
+			if deviceSettings.presentation.hideWeights && space.pane != .lower {
+				Text(L10n.Portability.hideWeightsHint)
+					.font(.callout).foregroundStyle(.secondary)
+					.frame(maxWidth: space.headingWidth, alignment: .leading)
+			}
+			if items.cards.isEmpty {
+				Text(deviceSettings.presentation.dashboardCards.isEmpty ? L10n.Insights.noCards : L10n.Dashboard.notEnoughData)
+					.foregroundStyle(.secondary)
+					.frame(maxWidth: space.headingWidth, alignment: .leading)
+			}
+			CardRows(space: space, spacing: spacing) {
+				ForEach(items.cards(in: space.pane)) { card in
+					if deviceSettings.presentation.hideWeights && card != .consistency {
+						privacyPlaceholder(for: card)
+					} else if card == .today && items.groupsProgress {
+						VStack(spacing: spacing) {
+							dashboardCard(.today, in: space)
+							dashboardCard(.progress, in: space)
+						}
+					} else {
+						dashboardCard(card, in: space)
+					}
+				}
+			}
+		}
+	}
+
 	@ViewBuilder
-	private func dashboardCard(_ card: DashboardCard) -> some View {
+	private func dashboardCard(_ card: DashboardCard, in space: PageSpace) -> some View {
+		let expanded = space.columns != nil || space.pane != .whole || (space.width >= 540 && space.height >= 440)
 		switch card {
 		case .today:
 			TodayWeightCard(currentWeight: dataManager.getCurrentVisibleWeight(), todayEntries: todayEntries,
-							recentlySyncedFromICloud: recentlySyncedFromICloud, recentlySyncedToHealthKit: recentlySyncedToHealthKit)
+							recentlySyncedFromICloud: recentlySyncedFromICloud, recentlySyncedToHealthKit: recentlySyncedToHealthKit,
+							expanded: expanded, shortPane: space.height < 440)
 		case .progress:
-			ProgressSummaryCard(goal: dataManager.fetchActiveGoal(), currentWeight: dataManager.getCurrentVisibleWeight(),
-								startWeight: dataManager.fetchActiveGoal()?.startingWeightKg ?? dataManager.getStartVisibleWeight())
+			let goal = dataManager.fetchActiveGoal()
+			ProgressSummaryCard(goal: goal, currentWeight: dataManager.getCurrentVisibleWeight(),
+								startWeight: goal?.startingWeightKg ?? dataManager.getStartVisibleWeight(), expanded: expanded)
 		case .sparkline:
-			MiniSparklineCard(last7DaysData: last7DaysData, onTap: onShowCharts)
+			MiniSparklineCard(last7DaysData: last7DaysData, onTap: onShowCharts, expanded: expanded)
 		case .consistency:
-			if shouldShowConsistency {
-				ConsistencyScoreCard(showingInfo: $showingConsistencyInfo, score: dataManager.getConsistencyScore())
-					.alert(String(localized: L10n.Dashboard.consistencyScoreAlertTitle), isPresented: $showingConsistencyInfo) {
-						Button(String(localized: L10n.Common.okButton), role: .cancel) {}
-					} message: { consistencyInfoMessage(dataManager: dataManager) }
-			}
+			ConsistencyScoreCard(showingInfo: $showingConsistencyInfo, score: dataManager.getConsistencyScore())
+				.alert(String(localized: L10n.Dashboard.consistencyScoreAlertTitle), isPresented: $showingConsistencyInfo) {
+					Button(String(localized: L10n.Common.okButton), role: .cancel) {}
+				} message: { consistencyInfoMessage(dataManager: dataManager) }
 		case .trend:
 			let recent = dataManager.getDailyWeights().filter {
 				$0.date >= (Calendar.current.date(byAdding: .day, value: -27, to: Calendar.current.startOfDay(for: Date())) ?? Date())
@@ -141,9 +169,11 @@ struct DashboardView: View {
 				PlateauCard(plateau: plateau, onDismiss: { plateauService.dismissPlateau() })
 			}
 		case .projection:
-			GoalPaceCard()
-			if let projection = dataManager.getGoalProjection(), !isGoalAchieved {
-				GoalProjectionCard(projectionDate: projection)
+			VStack(spacing: expanded ? 16 : 24) {
+				GoalPaceCard()
+				if let projection = dataManager.getGoalProjection(), !isGoalAchieved {
+					GoalProjectionCard(projectionDate: projection)
+				}
 			}
 		case .recap:
 			RecapCard()
@@ -174,10 +204,9 @@ struct DashboardView: View {
 		return Array(last7)
 	}
 	
-	private var shouldShowConsistency: Bool {
+	private var visibleLoggingDays: Int {
 		let entries = dataManager.fetchAllEntries().filter { !$0.isHidden }
-		let uniqueDays = Set(entries.map { WeightEntry.normalizeDate($0.timestamp) })
-		return uniqueDays.count >= 7
+		return Set(entries.map { WeightEntry.normalizeDate($0.timestamp) }).count
 	}
 	
 	private var dailyDisplayWeights: [Date: String] {
@@ -197,13 +226,35 @@ struct DashboardView: View {
 	}
 	
 	private func displayValue(_ kg: Double) -> String {
-		guard let unit = dataManager.settings?.preferredUnit else {
-			return String(format: "%.1f kg", kg)
-		}
+		InsightFormatting.weight(kg, unit: dataManager.settings?.preferredUnit ?? .kilograms,
+								 precision: dataManager.settings?.decimalPrecision ?? 1)
+	}
+}
 
-		let value = unit.convert(fromKg: kg)
-		let precision = dataManager.settings?.decimalPrecision ?? 1
-		return String(format: "%.*f %@", precision, value, unit.symbol as NSString)
+/// The featured stack is a single layout item, but never moves a card across another enabled card.
+struct DashboardItems {
+	let cards: [DashboardCard]
+	let groupsProgress: Bool
+
+	init(presentation: DeviceSettingsStore.PresentationSettings, showsConsistency: Bool, showsPlateau: Bool) {
+		var visible = presentation.dashboardCards.filter {
+			switch $0 {
+			case .consistency: showsConsistency
+			case .plateau: showsPlateau || presentation.hideWeights
+			default: true
+			}
+		}
+		groupsProgress = !presentation.hideWeights && visible.starts(with: [.today, .progress, .sparkline])
+		if groupsProgress { visible.remove(at: 1) }
+		cards = visible
+	}
+
+	func cards(in pane: PageSpace.Pane) -> ArraySlice<DashboardCard> {
+		switch pane {
+		case .whole: return cards[...]
+		case .upper: return cards.prefix(1)
+		case .lower: return cards.dropFirst()
+		}
 	}
 }
 

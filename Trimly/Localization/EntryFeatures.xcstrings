@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "selectEntry": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Select a measurement"}},"es":{"stringUnit":{"state":"translated","value":"Selecciona una medición"}},"fr":{"stringUnit":{"state":"translated","value":"Sélectionnez une mesure"}}}},
+    "editNotes": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Edit notes"}},"es":{"stringUnit":{"state":"translated","value":"Editar notas"}},"fr":{"stringUnit":{"state":"translated","value":"Modifier les notes"}}}},
     "edit": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Edit measurement"}},"es":{"stringUnit":{"state":"translated","value":"Editar medición"}},"fr":{"stringUnit":{"state":"translated","value":"Modifier la mesure"}}}},
     "details": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Measurement details"}},"es":{"stringUnit":{"state":"translated","value":"Detalles de la medición"}},"fr":{"stringUnit":{"state":"translated","value":"Détails de la mesure"}}}},
     "now": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Now"}},"es":{"stringUnit":{"state":"translated","value":"Ahora"}},"fr":{"stringUnit":{"state":"translated","value":"Maintenant"}}}},

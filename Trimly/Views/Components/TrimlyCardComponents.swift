@@ -1,5 +1,30 @@
 import SwiftUI
 
+extension Color {
+	static let cardCaption = Color.primary.opacity(0.72)
+	var cardTint: Color { Color(CardTint(color: self)) }
+	var tintForWhiteText: Color { Color(CardTint(color: self, behindWhiteText: true)) }
+}
+
+private nonisolated struct CardTint: Hashable, ShapeStyle {
+	let color: Color
+	var behindWhiteText = false
+
+	func resolve(in environment: EnvironmentValues) -> Color.Resolved {
+		var tint = color.resolve(in: environment)
+		guard environment.colorScheme == .light || behindWhiteText else { return tint }
+		// Keep system hues but cap luminance for contrast with light cards or white selection text.
+		let luminance = 0.2126 * tint.linearRed + 0.7152 * tint.linearGreen + 0.0722 * tint.linearBlue
+		if luminance > 0.14 {
+			let scale = 0.14 / luminance
+			tint.linearRed *= scale
+			tint.linearGreen *= scale
+			tint.linearBlue *= scale
+		}
+		return tint
+	}
+}
+
 enum WeighCardStyle {
 	case surface
 	case elevated

@@ -12,23 +12,20 @@ struct ChartSelectionSummary: View {
             if let point {
                 Button(action: clearSelection) {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(L10n.Charts.selectionTitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(point.date, format: .dateTime.month(.abbreviated).day().year())
-                                    .font(.headline)
-                            }
-                            Spacer()
-                            Text(InsightFormatting.weight(point.weight, unit: unit, precision: precision))
-                                .font(.title3.weight(.semibold))
-                                .multilineTextAlignment(.trailing)
+                        let date = VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.Charts.selectionTitle).font(.caption).foregroundStyle(Color.cardCaption)
+                            Text(point.date, format: .dateTime.month(.abbreviated).day().year()).font(.headline)
+                        }
+                        let weight = Text(InsightFormatting.weight(point.weight, unit: unit, precision: precision))
+                            .font(.title3.weight(.semibold))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top) { date; Spacer(); weight }
+                            VStack(alignment: .leading) { date; weight }
                         }
                         if let note {
                             Label(note, systemImage: "note.text")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.cardCaption)
                                 .lineLimit(3)
                         }
                     }
@@ -52,7 +49,7 @@ struct ChartSelectionSummary: View {
                     Text(L10n.Charts.tapToShowDotsHint)
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.cardCaption)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

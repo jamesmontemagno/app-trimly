@@ -16,14 +16,14 @@ struct MonthlyCalendarCard: View {
 		return VStack(alignment: .leading, spacing: 8) {
 			Text(L10n.Dashboard.monthlyCalendar)
 				.font(.subheadline)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 			
 			MonthCalendarView(
 				datesWithEntries: dates,
 				weightTextProvider: { date in weightMap[WeightEntry.normalizeDate(date)] }
 			)
 		}
-		.frame(maxWidth: .infinity, alignment: .leading)
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 		.padding()
 		.background(.thinMaterial)
 		.clipShape(RoundedRectangle(cornerRadius: 16))

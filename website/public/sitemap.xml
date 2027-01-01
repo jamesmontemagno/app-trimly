@@ -6,7 +6,7 @@
   <!-- Main landing page -->
   <url>
     <loc>https://myweighttracker.app/</loc>
-    <lastmod>2026-04-04</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <mobile:mobile/>
@@ -16,34 +16,32 @@
       <image:caption>My Weight - Private Weight Tracking App</image:caption>
     </image:image>
     <image:image>
-      <image:loc>https://myweighttracker.app/screenshots/light/dashboard.png</image:loc>
-      <image:title>My Weight Dashboard</image:title>
-      <image:caption>My Weight app dashboard showing weight tracking features</image:caption>
+      <image:loc>https://myweighttracker.app/coming-in-2.png</image:loc>
+      <image:title>Coming in My Weight 2.0: new layouts for iPad and iPhone Duo</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://myweighttracker.app/screenshots/light/analytics.png</image:loc>
-      <image:title>My Weight Analytics</image:title>
-      <image:caption>My Weight advanced analytics and charts</image:caption>
+      <image:loc>https://myweighttracker.app/screenshots/dark/iphone-duo-closed-today.webp</image:loc>
+      <image:title>My Weight 2.0 preview: Today on a folded iPhone Duo</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://myweighttracker.app/screenshots/light/add-entry.png</image:loc>
-      <image:title>My Weight Add Entry</image:title>
-      <image:caption>Add weight entry in My Weight app</image:caption>
+      <image:loc>https://myweighttracker.app/screenshots/dark/iphone-duo-open-today.webp</image:loc>
+      <image:title>My Weight 2.0 preview: Today on an open iPhone Duo</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://myweighttracker.app/screenshots/dark/dashboard.png</image:loc>
-      <image:title>My Weight Dashboard (Dark Mode)</image:title>
-      <image:caption>My Weight app dashboard in dark mode</image:caption>
+      <image:loc>https://myweighttracker.app/screenshots/light/ipad-13-today.webp</image:loc>
+      <image:title>My Weight 2.0 preview: Today on iPad</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://myweighttracker.app/screenshots/dark/analytics.png</image:loc>
-      <image:title>My Weight Analytics (Dark Mode)</image:title>
-      <image:caption>My Weight advanced analytics in dark mode</image:caption>
+      <image:loc>https://myweighttracker.app/screenshots/dark/iphone-duo-open-chart-entry.webp</image:loc>
+      <image:title>My Weight 2.0 preview: Charts on iPhone Duo</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://myweighttracker.app/screenshots/dark/add-entry.png</image:loc>
-      <image:title>My Weight Add Entry (Dark Mode)</image:title>
-      <image:caption>Add weight entry in My Weight app dark mode</image:caption>
+      <image:loc>https://myweighttracker.app/screenshots/light/ipad-13-timeline.webp</image:loc>
+      <image:title>My Weight 2.0 preview: Timeline on iPad</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://myweighttracker.app/screenshots/light/ipad-13-achievements.webp</image:loc>
+      <image:title>My Weight 2.0 preview: Achievements on iPad</image:title>
     </image:image>
   </url>
   

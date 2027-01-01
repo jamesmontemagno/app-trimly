@@ -1,5 +1,19 @@
 # My Weight App Store Listing
 
+## Promotional screenshots (English, US)
+
+For manual upload to App Store Connect, use the numbered PNGs below in filename order. Keep the standard iPhone screenshots; the Duo artwork is for the inner and outer displays, not a replacement for them. See [Apple’s size and format requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
+
+| Display | Upload size (px) | Suggested order |
+| --- | --- | --- |
+| [iPhone Duo, inner](./promotional/en-US/iphone-duo-open/) | 2853 × 2007 | Today (closed and open), monthly trend, chart details, Timeline, Achievements |
+| [iPhone Duo, outer](./promotional/en-US/iphone-duo-closed/) | 1398 × 2034 | Today |
+| [iPad, 13-inch](./promotional/en-US/ipad-13/) | 2752 × 2064 | Today, monthly trend, Timeline, weekly recap, Achievements |
+
+These opaque sRGB images use actual screens with fictional data in light and dark mode. The iPad set stays landscape throughout, with portrait captures beside the headline on slides 2 and 4. [Unframed originals and website copies](../website/README.md#iphone-duo-and-ipad-screenshots) are separate.
+
+To change a headline or swap appearances, edit the slide list at the end of [render-screenshots.swift](./render-screenshots.swift). From the repository root on macOS, run `swift appstore/render-screenshots.swift`. It uses the installed Avenir Next Bold font and reads the native PNGs, writing only the numbered graphics under [promotional/en-US](./promotional/en-US/).
+
 ## English
 
 ### Subtitle

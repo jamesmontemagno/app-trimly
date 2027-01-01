@@ -21,21 +21,16 @@ struct FunStatCard: View {
 				.frame(width: 40, height: 40)
 				.background(color.opacity(0.1))
 				.clipShape(Circle())
-			
+				.dynamicTypeSize(...DynamicTypeSize.xLarge)
+				.accessibilityHidden(true)
+
 			VStack(alignment: .leading, spacing: 2) {
-				Text(title)
-					.font(.caption)
-					.foregroundStyle(.secondary)
-				Text(value)
-					.font(.subheadline.bold())
-					.lineLimit(2)
-					.minimumScaleFactor(0.9)
-					.allowsTightening(true)
-					.multilineTextAlignment(.leading)
-					.layoutPriority(1)
+				Text(title).font(.caption).foregroundStyle(Color.cardCaption)
+				Text(value).font(.subheadline.bold()).monospacedDigit()
 			}
+			.fixedSize(horizontal: false, vertical: true)
 		}
-		.frame(maxWidth: .infinity, alignment: .leading)
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 		.padding(12)
 		.background(Color.secondary.opacity(0.1))
 		.clipShape(RoundedRectangle(cornerRadius: 12))

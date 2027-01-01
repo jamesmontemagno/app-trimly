@@ -13,39 +13,46 @@ struct TodayWeightCard: View {
 	let todayEntries: [WeightEntry]?
 	let recentlySyncedFromICloud: Bool
 	let recentlySyncedToHealthKit: Bool
+	var expanded = false
+	var shortPane = false
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	@ScaledMetric(relativeTo: .largeTitle) private var weightFontSize: CGFloat = 56
 	
 	var body: some View {
-		VStack(spacing: 12) {
+		VStack(spacing: shortPane ? 6 : 12) {
 			Text(L10n.Dashboard.currentWeight)
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
+				.font(expanded ? .headline : .subheadline)
+				.foregroundStyle(expanded ? Color.primary : Color.cardCaption)
 			
 			if let currentWeight {
-				let displayWeight = displayValue(currentWeight)
-				Text(displayWeight)
-					.font(.system(size: weightFontSize, weight: .bold, design: .rounded))
-					.contentTransition(.numericText())
+				let unit = dataManager.settings?.preferredUnit ?? .kilograms
+				let number = EntryInput.display(unit.convert(fromKg: currentWeight), precision: dataManager.settings?.decimalPrecision ?? 1)
+				ViewThatFits(in: .horizontal) {
+					Text(verbatim: "\(number) \(unit.symbol)")
+					VStack(spacing: 0) {
+						Text(number).lineLimit(1).minimumScaleFactor(0.35)
+						Text(unit.symbol).font(.title2.bold())
+					}
+				}
+				.font(.system(size: weightFontSize * (expanded && !shortPane ? 1.2 : 1), weight: .bold, design: .rounded))
+				.contentTransition(reduceMotion ? .identity : .numericText())
 				
 				if let todayEntries, !todayEntries.isEmpty {
 					primaryValueIndicator(entries: todayEntries)
 				}
 				
-				// Show 7-day average if user has at least 7 check-ins
-				if let sevenDayAvg = calculateSevenDayAverage() {
-					VStack(spacing: 4) {
-						Divider()
-							.padding(.horizontal, 40)
-							.padding(.top, 4)
-							.padding(.bottom, 4)
-						
-						Text(L10n.Insights.loggingDayAverage)
-							.font(.caption2)
-							.foregroundStyle(.secondary)
-						
-						Text(displayValue(sevenDayAvg))
-							.font(.title3.weight(.semibold))
-							.foregroundStyle(.blue)
+				if let average = calculateSevenDayAverage() {
+					let label = Text(L10n.Insights.loggingDayAverage).font(.caption).foregroundStyle(Color.cardCaption)
+					let value = Text(displayValue(average)).font(.title3.weight(.semibold)).foregroundStyle(Color.blue.cardTint)
+					ViewThatFits(in: .horizontal) {
+						if shortPane {
+							HStack(alignment: .firstTextBaseline, spacing: 12) { label; value }
+						}
+						VStack(spacing: 4) {
+							Divider().padding(.horizontal, 40).padding(.vertical, 4)
+							label
+							value
+						}
 					}
 					.padding(.top, 4)
 				}
@@ -59,20 +66,21 @@ struct TodayWeightCard: View {
 			} else {
 				Text(L10n.Dashboard.placeholder)
 					.font(.system(size: weightFontSize, weight: .bold, design: .rounded))
-					.foregroundStyle(.secondary)
+					.foregroundStyle(Color.cardCaption)
 				
 				if dataManager.isAwaitingInitialCloudSync {
 					Text(L10n.Dashboard.icloudSyncLoading)
 						.font(.caption)
-						.foregroundStyle(.secondary)
+						.foregroundStyle(Color.cardCaption)
 				} else {
 					Text(L10n.Dashboard.noEntries)
 						.font(.caption)
-						.foregroundStyle(.tertiary)
+						.foregroundStyle(Color.cardCaption)
 				}
 			}
 		}
-		.frame(maxWidth: .infinity)
+		.multilineTextAlignment(.center)
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.padding()
 		.background(.thinMaterial)
 		.clipShape(RoundedRectangle(cornerRadius: 16))
@@ -87,37 +95,28 @@ struct TodayWeightCard: View {
 					if let latest = entries.max(by: { $0.timestamp < $1.timestamp }) {
 						Text(L10n.Dashboard.latestEntry(latest.timestamp.formatted(date: .omitted, time: .shortened)))
 							.font(.caption)
-							.foregroundStyle(.secondary)
+							.foregroundStyle(Color.cardCaption)
 					}
 				case .average:
 					Text(L10n.Dashboard.averageEntries(entries.count))
 						.font(.caption)
-						.foregroundStyle(.secondary)
+						.foregroundStyle(Color.cardCaption)
 				}
 			}
 		}
 	}
 	
 	private func displayValue(_ kg: Double) -> String {
-		guard let unit = dataManager.settings?.preferredUnit else {
-			return String(format: "%.1f kg", kg)
-		}
-
-		let value = unit.convert(fromKg: kg)
-		let precision = dataManager.settings?.decimalPrecision ?? 1
-		return String(format: "%.*f %@", precision, value, unit.symbol as NSString)
+		InsightFormatting.weight(kg, unit: dataManager.settings?.preferredUnit ?? .kilograms,
+								 precision: dataManager.settings?.decimalPrecision ?? 1)
 	}
 	
 	private func calculateSevenDayAverage() -> Double? {
 		let dailyWeights = dataManager.getDailyWeights()
 		guard dailyWeights.count >= 7 else { return nil }
 		
-		// Take up to the last 7 days (may be fewer if user hasn't logged that long)
-		let last7Days = dailyWeights.suffix(7)
-		
-		// Calculate average of available days
-		let sum = last7Days.reduce(0.0) { $0 + $1.weight }
-		return sum / Double(last7Days.count)
+		let sum = dailyWeights.suffix(7).reduce(0.0) { $0 + $1.weight }
+		return sum / 7
 	}
 	
 }

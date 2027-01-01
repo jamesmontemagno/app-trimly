@@ -91,7 +91,9 @@ struct GoalSetupView: View {
 						.font(.callout)
 						.foregroundStyle(.secondary)
 				}
-				.padding(24)
+				.padding(20)
+				.frame(maxWidth: 620)
+				.frame(maxWidth: .infinity)
 			}
 			.navigationTitle(Text(mode == .edit ? L10n.EntryFeatures.editGoal : L10n.Goals.setupTitle))
 			#if os(iOS)

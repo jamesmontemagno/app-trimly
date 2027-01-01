@@ -18,7 +18,7 @@ The My Weight website has been optimized for search engines with a focus on:
 Located in `/website/index.html`:
 
 ```html
-<title>My Weight - Private Weight Tracking App for iOS & macOS | No Account Required</title>
+<title>My Weight | Private weight tracking for iPhone, iPad and Mac</title>
 <meta name="description" content="..." />
 <meta name="keywords" content="weight tracking app, iOS weight tracker, ..." />
 <meta name="robots" content="index, follow" />
@@ -37,9 +37,9 @@ For social media sharing (Facebook, LinkedIn, etc.):
 
 ```html
 <meta property="og:type" content="website" />
-<meta property="og:title" content="My Weight - Private Weight Tracking App for iOS & macOS" />
+<meta property="og:title" content="My Weight | Private weight tracking for iPhone, iPad and Mac" />
 <meta property="og:description" content="..." />
-<meta property="og:image" content="https://myweighttracker.app/app-icon.png" />
+<meta property="og:image" content="https://myweighttracker.app/coming-in-2.png" />
 ```
 
 **Best Practices:**

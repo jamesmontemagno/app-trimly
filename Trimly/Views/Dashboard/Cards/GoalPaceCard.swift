@@ -17,9 +17,9 @@ struct GoalPaceCard: View {
             if let days = pace.daysRemaining, days > 0 {
                 Text(L10n.Insights.remainingDays(days)).font(.caption)
             }
-            Text(L10n.Insights.paceExplanation).font(.caption).foregroundStyle(.secondary)
+            Text(L10n.Insights.paceExplanation).font(.caption).foregroundStyle(Color.cardCaption)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
@@ -27,10 +27,10 @@ struct GoalPaceCard: View {
 
     private func rate(_ value: Double, title: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Color.cardCaption)
             let formatted = InsightFormatting.weight(value, unit: dataManager.settings?.preferredUnit ?? .kilograms,
                                                      precision: dataManager.settings?.decimalPrecision ?? 1, signed: true)
-            Text(L10n.Insights.weeklyRate(formatted)).font(.headline)
+            Text(L10n.Insights.weeklyRate(formatted)).font(.title3.weight(.semibold)).monospacedDigit()
         }
     }
 

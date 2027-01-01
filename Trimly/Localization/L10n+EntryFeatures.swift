@@ -2,6 +2,8 @@ import Foundation
 
 extension L10n {
     enum EntryFeatures {
+        static let selectEntry = LocalizedStringResource("selectEntry", defaultValue: "Select a measurement", table: "EntryFeatures")
+        static let editNotes = LocalizedStringResource("editNotes", defaultValue: "Edit notes", table: "EntryFeatures")
         static let edit = LocalizedStringResource("edit", defaultValue: "Edit measurement", table: "EntryFeatures")
         static let details = LocalizedStringResource("details", defaultValue: "Measurement details", table: "EntryFeatures")
         static let now = LocalizedStringResource("now", defaultValue: "Now", table: "EntryFeatures")

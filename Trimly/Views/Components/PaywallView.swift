@@ -93,6 +93,8 @@ struct PaywallView: View {
                     }
                 }
                 .padding(.bottom, 32)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

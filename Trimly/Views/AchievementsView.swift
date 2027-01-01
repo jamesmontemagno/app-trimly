@@ -19,69 +19,29 @@ struct AchievementsView: View {
 	
 	var body: some View {
 		NavigationStack {
-			ScrollView {
-				LazyVStack(alignment: .leading, spacing: 24) {
-					// Unlock progress summary card
-					unlockProgressCard
-					
-					ForEach(groupedSnapshots) { group in
-						Section {
-							ForEach(group.snapshots) { snapshot in
-								AchievementCard(snapshot: snapshot, diagnostics: achievementService.diagnostics) {
-									if snapshot.requiresPro {
-										showingPaywall = true
-									} else {
-										selectedSnapshot = snapshot
-									}
-								}
-							}
-						} header: {
-							VStack(alignment: .leading) {
-								Text(group.category.title)
-									.font(.headline)
-									.accessibilityAddTraits(.isHeader)
-								Text(L10n.Achievements.unlockedProgress(
-									group.snapshots.filter(\.isUnlocked).count, group.snapshots.count
-								))
-								.font(.caption)
-							}
-							.frame(maxWidth: .infinity, alignment: .leading)
-						}
+			let groups = groupedSnapshots
+			AdaptivePage(separatesTabletop: groups.count > 1) { space in
+				VStack(alignment: .leading, spacing: 24) {
+					if space.pane != .lower {
+						unlockProgressCard.frame(width: space.headingWidth)
 					}
-					if hasPremiumLock && !storeManager.isPro {
-						premiumUpsellHint
+					let visible = space.pane == .upper ? groups.prefix(1) : groups.dropFirst(space.pane == .lower ? 1 : 0)
+					ForEach(visible) { group in
+						category(group, in: space)
+					}
+					if space.pane != .upper && hasPremiumLock && !storeManager.isPro {
+						premiumUpsellHint.frame(width: space.headingWidth)
 					}
 				}
-				.padding(.horizontal)
 			}
 			.navigationTitle(Text(L10n.Achievements.navigationTitle))
 			.toolbar {
-				ToolbarItem(placement: .primaryAction) {
-					Button {
-						showingAddEntry = true
-					} label: {
-						Image(systemName: "plus")
-					}
-					.accessibilityLabel(Text(L10n.Common.addWeight))
-					.accessibilityHint(String(localized: L10n.Accessibility.addWeightEntryHint))
-				}
-				#if os(iOS)
-				ToolbarItem(placement: .topBarLeading) {
-					Button(action: refresh) {
-						Image(systemName: "arrow.clockwise")
-					}
-					.accessibilityLabel(Text(L10n.Common.refresh))
-					.accessibilityHint(String(localized: L10n.Accessibility.recalculateAchievements))
-				}
-				#else
+				AddWeightToolbarItem(isPresented: $showingAddEntry)
 				ToolbarItem(placement: .navigation) {
-					Button(action: refresh) {
-						Image(systemName: "arrow.clockwise")
-					}
-					.accessibilityLabel(Text(L10n.Common.refresh))
-					.accessibilityHint(String(localized: L10n.Accessibility.recalculateAchievements))
+					Button(action: refresh) { Label(L10n.Common.refresh, systemImage: "arrow.clockwise") }
+						.accessibilityLabel(Text(L10n.Common.refresh))
+						.accessibilityHint(Text(L10n.Accessibility.recalculateAchievements))
 				}
-				#endif
 			}
 			.sheet(isPresented: $showingAddEntry) {
 				AddWeightEntryView()
@@ -105,6 +65,37 @@ struct AchievementsView: View {
 		}
 	}
 	
+	@ScaledMetric private var minimumCardWidth: CGFloat = 260
+
+	private func category(_ group: AchievementCategoryGroup, in space: PageSpace) -> some View {
+		let grid: [GridItem]
+		if let columns = space.columns, columns.isDivided {
+			grid = [GridItem(.fixed(columns.leading), spacing: columns.gap), GridItem(.fixed(columns.trailing))]
+		} else {
+			let capacity = max(1, Int((space.width + 16) / (minimumCardWidth + 16)))
+			let count = min(group.snapshots.count, capacity)
+			grid = Array(repeating: GridItem(.flexible(), spacing: 16), count: count)
+		}
+		return VStack(alignment: .leading, spacing: 12) {
+			VStack(alignment: .leading, spacing: 4) {
+				Text(group.category.title).font(.title3.bold())
+				Text(L10n.Achievements.unlockedProgress(group.snapshots.filter(\.isUnlocked).count, group.snapshots.count))
+					.font(.subheadline).foregroundStyle(Color.cardCaption)
+			}
+			.frame(width: space.headingWidth, alignment: .leading)
+			.accessibilityElement(children: .combine)
+			.accessibilityAddTraits(.isHeader)
+			LazyVGrid(columns: grid, alignment: .leading, spacing: 16) {
+				ForEach(group.snapshots) { snapshot in
+					AchievementCard(snapshot: snapshot, diagnostics: achievementService.diagnostics) {
+						if snapshot.requiresPro { showingPaywall = true }
+						else { selectedSnapshot = snapshot }
+					}
+				}
+			}
+		}
+	}
+
 	private var groupedSnapshots: [AchievementCategoryGroup] {
 		let groups = Dictionary(grouping: achievementService.snapshots) { $0.descriptor.category }
 		return AchievementCategory.allCases.compactMap { category in
@@ -150,7 +141,7 @@ struct AchievementsView: View {
 				
 				Text(L10n.Achievements.keepGoingHint)
 					.font(.caption)
-					.foregroundStyle(.secondary)
+					.foregroundStyle(Color.cardCaption)
 			}
 		}
 		.padding()
@@ -169,7 +160,7 @@ struct AchievementsView: View {
 				.accessibilityHidden(true)
 			Text(L10n.Achievements.sectionPremiumHint)
 				.font(.callout)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 		}
 		.padding()
 		.frame(maxWidth: .infinity, alignment: .leading)
@@ -214,57 +205,38 @@ private struct AchievementCard: View {
 			if snapshot.requiresPro {
 				Text(L10n.Achievements.proUnlockLine)
 					.font(.subheadline)
-					.foregroundStyle(.secondary)
+					.foregroundStyle(Color.cardCaption)
 			} else {
 				Text(snapshot.descriptor.detail)
 					.font(.subheadline)
-					.foregroundStyle(.secondary)
-				// Only show progress details and bar for locked achievements
+					.foregroundStyle(Color.cardCaption)
 				if !snapshot.isUnlocked {
-					// Show detailed progress text
 					if let detailedProgress = detailedProgressText {
 						Text(detailedProgress)
 							.font(.caption)
-							.foregroundStyle(.secondary)
+							.foregroundStyle(Color.cardCaption)
 					}
 					ProgressView(value: min(max(snapshot.progressValue, 0), 1)) {
-						Text(L10n.Achievements.progressLabel)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					} currentValueLabel: {
-						Text(progressDisplay)
-							.font(.caption)
-					}
-					Text(L10n.Achievements.lockedBadge)
+						HStack {
+							Text(L10n.Achievements.lockedBadge)
+							Spacer()
+							Text(progressDisplay).monospacedDigit()
+						}
 						.font(.caption)
-						.foregroundStyle(.secondary)
-				} else {
-					// Show unlocked date for unlocked achievements
-					if let unlockedDate = snapshot.model.unlockedAt {
-						Text(L10n.Achievements.unlockedDate(unlockedDate))
-							.font(.caption)
-							.foregroundStyle(.secondary)
+						.foregroundStyle(Color.cardCaption)
 					}
+				} else if let unlockedDate = snapshot.model.unlockedAt {
+					Text(L10n.Achievements.unlockedDate(unlockedDate))
+						.font(.caption)
+						.foregroundStyle(Color.cardCaption)
 				}
 			}
 		}
 		.padding()
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(.thinMaterial)
-		.clipShape(RoundedRectangle(cornerRadius: 16))
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+		.background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 		.contentShape(RoundedRectangle(cornerRadius: 16))
-		.onTapGesture {
-			onInspect?()
-		}
-		.overlay(alignment: .topTrailing) {
-			if snapshot.isUnlocked {
-				Image(systemName: "medal.fill")
-					.symbolRenderingMode(.palette)
-					.foregroundStyle(.orange, .yellow)
-					.padding(8)
-					.accessibilityLabel(String(localized: L10n.Accessibility.unlocked))
-			}
-		}
+		.onTapGesture { onInspect?() }
 		.accessibilityElement(children: .combine)
 		.accessibilityLabel(accessibilityLabel)
 		.accessibilityValue(accessibilityValue)
@@ -274,6 +246,12 @@ private struct AchievementCard: View {
 	
 	private var badgeStack: some View {
 		HStack(spacing: 6) {
+			if snapshot.isUnlocked {
+				Image(systemName: "medal.fill")
+					.symbolRenderingMode(.palette)
+					.foregroundStyle(.orange, .yellow)
+					.accessibilityHidden(true)
+			}
 			if snapshot.descriptor.isPremium {
 				Text(L10n.Achievements.proBadge)
 					.font(.caption.bold())

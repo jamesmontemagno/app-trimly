@@ -26,7 +26,7 @@ struct PlateauCard: View {
 				
 				Button(action: onDismiss) {
 					Image(systemName: "xmark.circle.fill")
-						.foregroundStyle(.secondary)
+						.foregroundStyle(Color.cardCaption)
 						.frame(minWidth: 44, minHeight: 44)
 				}
 				.accessibilityLabel(Text(L10n.Insights.dismissPlateau))
@@ -34,12 +34,12 @@ struct PlateauCard: View {
 			
 			Text(plateau.message)
 				.font(.subheadline)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 				.multilineTextAlignment(.center)
 			
 			Text(plateau.hint)
 				.font(.caption)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 				.multilineTextAlignment(.center)
 				.padding(.top, 4)
 		}

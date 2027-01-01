@@ -46,13 +46,14 @@ struct OnboardingView: View {
                 }
             }
             .padding(.horizontal)
+            .padding(.top, 12)
 
             #if os(iOS)
             TabView(selection: $currentPage) {
                 welcomePage.tag(0)
                 unitSelectionPage.tag(1)
-                startingWeightPage.tag(2)
-                goalPage.tag(3)
+                weightPage(isGoal: false).tag(2)
+                weightPage(isGoal: true).tag(3)
                 remindersPage.tag(4)
                 iCloudSyncPage.tag(5)
                 eulaPage.tag(6)
@@ -64,8 +65,8 @@ struct OnboardingView: View {
                 switch currentPage {
                 case 0: welcomePage
                 case 1: unitSelectionPage
-                case 2: startingWeightPage
-                case 3: goalPage
+                case 2: weightPage(isGoal: false)
+                case 3: weightPage(isGoal: true)
                 case 4: remindersPage
                 case 5: iCloudSyncPage
                 case 6: eulaPage
@@ -76,9 +77,10 @@ struct OnboardingView: View {
             .animation(reduceMotion ? nil : .easeInOut, value: currentPage)
             #endif
 
-            pageIndicator
+            pageIndicator.accessibilityHidden(true)
         }
         .padding(.bottom, bottomContentPadding)
+        .readablePane(maxWidth: 540, maxHeight: 680)
         #if os(iOS)
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: 8)
@@ -110,12 +112,12 @@ struct OnboardingView: View {
         }
         .onChange(of: dataManager.hasFinishedInitialCloudSync) { _, finished in
             guard finished, dataManager.hasAnyEntries() else { return }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
                 showInitialCloudSyncSuccess = true
             }
             dataManager.markInitialCloudSyncSuccessShown()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                withAnimation(.easeOut(duration: 0.3)) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
                     showInitialCloudSyncSuccess = false
                 }
             }
@@ -129,9 +131,10 @@ struct OnboardingView: View {
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(Color.accentColor)
+                .background(Color.accentColor.tintForWhiteText)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         }
+        .accessibilityLabel(Text(title))
     }
 
     private func secondaryButton(title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
@@ -150,7 +153,7 @@ struct OnboardingView: View {
                 .padding(8)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(currentPage == index ? Color.accentColor : Color.accentColor.opacity(0.12))
+                        .fill(currentPage == index ? Color.accentColor.tintForWhiteText : Color.accentColor.opacity(0.12))
                 )
             Circle()
                 .fill(currentPage == index ? Color.accentColor : Color.secondary.opacity(0.3))
@@ -159,6 +162,7 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(step.title))
+        .accessibilityAddTraits(currentPage == index ? .isSelected : [])
     }
 
     private var pageIndicator: some View {
@@ -199,7 +203,7 @@ struct OnboardingView: View {
                 Spacer(minLength: 16)
 
                 primaryButton(title: L10n.Common.getStartedButton) {
-                    withAnimation { currentPage = 1 }
+                    withAnimation(reduceMotion ? nil : .default) { currentPage = 1 }
                 }
                 .padding(.horizontal)
             }
@@ -297,7 +301,7 @@ struct OnboardingView: View {
                     dataManager.updateSettings { settings in
                         settings.preferredUnit = selectedUnit
                     }
-                    withAnimation { currentPage = 2 }
+                    withAnimation(reduceMotion ? nil : .default) { currentPage = 2 }
                 }
                 .padding(.horizontal)
             }
@@ -306,137 +310,65 @@ struct OnboardingView: View {
         }
     }
 
-    private var startingWeightPage: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                Spacer(minLength: 16)
+    private func weightPage(isGoal: Bool) -> some View {
+        let weight = isGoal ? $goalWeightText : $startingWeightText
+        let error = isGoal ? $goalWeightError : $startingWeightError
+        let save = isGoal ? saveGoal : saveStartingWeight
+        return GeometryReader { proxy in
+            let short = proxy.size.height < 400
+            ScrollView {
+                VStack(spacing: short ? 12 : 20) {
+                    if !short {
+                        Spacer(minLength: 16)
+                        Image(systemName: isGoal ? "flag.checkered" : "figure.stand")
+                            .font(.system(size: 64))
+                            .foregroundStyle((isGoal ? Color.green : .blue).gradient)
+                            .accessibilityHidden(true)
+                    }
+                    VStack(spacing: short ? 4 : 12) {
+                        Text(isGoal ? L10n.Onboarding.goalTitle : L10n.Onboarding.startTitle)
+                            .font(short ? .title2.bold() : .largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Text(isGoal ? L10n.Onboarding.goalSubtitle : L10n.Onboarding.startSubtitle)
+                            .font(short ? .body : .title3)
+                            .foregroundStyle(Color.cardCaption)
+                    }
 
-                Image(systemName: "figure.stand")
-                    .font(.system(size: 64))
-                    .foregroundStyle(.blue.gradient)
-
-                VStack(spacing: 12) {
-                    Text(L10n.Onboarding.startTitle)
-                        .font(.largeTitle.bold())
-
-                    Text(L10n.Onboarding.startSubtitle)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack {
-                    TextField("", text: $startingWeightText, prompt: Text(L10n.Onboarding.startPlaceholder))
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                        .font(.system(.title).bold())
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 200)
-                        .accessibilityLabel(Text(L10n.Onboarding.startFieldLabel))
-                        .onChange(of: startingWeightText) { _, _ in
-                            startingWeightError = nil
-                        }
-
-                    Text(selectedUnit.symbol)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                    
-                    if !startingWeightText.isEmpty {
-                        Button(action: saveStartingWeight) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(Color.accentColor)
+                    HStack {
+                        TextField("", text: weight, prompt: Text(isGoal ? L10n.Onboarding.goalPlaceholder : L10n.Onboarding.startPlaceholder))
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                            .font(.title.bold())
+                            .frame(maxWidth: 240, minHeight: 44)
+                            .accessibilityLabel(Text(isGoal ? L10n.Onboarding.goalFieldLabel : L10n.Onboarding.startFieldLabel))
+                            .onChange(of: weight.wrappedValue) { _, _ in error.wrappedValue = nil }
+                        Text(selectedUnit.symbol).font(.title3).foregroundStyle(Color.cardCaption)
+                        if !weight.wrappedValue.isEmpty {
+                            Button(action: save) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.title2)
+                                    .frame(minWidth: 44, minHeight: 44)
+                            }
+                            .accessibilityLabel(Text(L10n.Common.saveButton))
                         }
                     }
-                }
-                .padding()
-                .background(.thinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal)
+                    .padding(.vertical, short ? 8 : 12)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
 
-                if let error = startingWeightError {
-                    Text(error)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                }
-
-                Spacer(minLength: 16)
-
-                primaryButton(title: L10n.Common.continueButton) {
-                    saveStartingWeight()
-                }
-                .disabled(startingWeightText.isEmpty)
-                .padding(.horizontal)
-            }
-            .padding()
-            .frame(maxWidth: .infinity, minHeight: 0)
-        }
-    }
-
-    private var goalPage: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                Spacer(minLength: 16)
-
-                Image(systemName: "flag.checkered")
-                    .font(.system(size: 64))
-                    .foregroundStyle(.green.gradient)
-
-                VStack(spacing: 12) {
-                    Text(L10n.Onboarding.goalTitle)
-                        .font(.largeTitle.bold())
-
-                    Text(L10n.Onboarding.goalSubtitle)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack {
-                    TextField("", text: $goalWeightText, prompt: Text(L10n.Onboarding.goalPlaceholder))
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                        .font(.system(.title).bold())
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 200)
-                        .accessibilityLabel(Text(L10n.Onboarding.goalFieldLabel))
-                        .onChange(of: goalWeightText) { _, _ in
-                            goalWeightError = nil
-                        }
-
-                    Text(selectedUnit.symbol)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                    
-                    if !goalWeightText.isEmpty {
-                        Button(action: saveGoal) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(Color.accentColor)
-                        }
+                    if let message = error.wrappedValue {
+                        Text(message).font(.footnote).foregroundStyle(Color.red.cardTint)
                     }
+                    if !short { Spacer(minLength: 16) }
+                    primaryButton(title: L10n.Common.continueButton, action: save)
+                        .disabled(weight.wrappedValue.isEmpty)
+                        .padding(.horizontal)
                 }
+                .multilineTextAlignment(.center)
                 .padding()
-                .background(.thinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                if let error = goalWeightError {
-                    Text(error)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                }
-
-                Spacer(minLength: 16)
-
-                primaryButton(title: L10n.Common.continueButton) {
-                    saveGoal()
-                }
-                .disabled(goalWeightText.isEmpty)
-                .padding(.horizontal)
+                .frame(maxWidth: .infinity)
             }
-            .padding()
-            .frame(maxWidth: .infinity, minHeight: 0)
         }
     }
 
@@ -591,10 +523,11 @@ struct OnboardingView: View {
     }
 
     private func saveStartingWeight() {
+        guard currentPage == 2 else { return }
         #if canImport(UIKit)
         hideKeyboard()
         #endif
-        guard let weight = Double(startingWeightText), weight > 0 else {
+        guard let weight = EntryInput.weight(startingWeightText) else {
             startingWeightError = L10n.Onboarding.startValidation
             return
         }
@@ -602,22 +535,27 @@ struct OnboardingView: View {
         startingWeightError = nil
         goalWeightError = nil
         let weightKg = selectedUnit.convertToKg(weight)
-        try? dataManager.addWeightEntry(weightKg: weightKg, unit: selectedUnit)
-        withAnimation { currentPage = 3 }
+        do {
+            try dataManager.addWeightEntry(weightKg: weightKg, unit: selectedUnit)
+            withAnimation(reduceMotion ? nil : .default) { currentPage = 3 }
+        } catch {
+            startingWeightError = L10n.AddEntry.errorSaveFailure(error.localizedDescription)
+        }
     }
 
     private func saveGoal() {
+        guard currentPage == 3 else { return }
         #if canImport(UIKit)
         hideKeyboard()
         #endif
-        guard let weight = Double(goalWeightText), weight > 0 else {
+        guard let weight = EntryInput.weight(goalWeightText) else {
             goalWeightError = L10n.Onboarding.goalValidation
             return
         }
 
         guard let currentWeight = dataManager.getCurrentVisibleWeight() else {
             goalWeightError = L10n.Onboarding.goalNeedsStart
-            withAnimation { currentPage = 2 }
+            withAnimation(reduceMotion ? nil : .default) { currentPage = 2 }
             return
         }
 
@@ -625,10 +563,10 @@ struct OnboardingView: View {
         let weightKg = selectedUnit.convertToKg(weight)
         do {
             try dataManager.setGoal(targetWeightKg: weightKg, startingWeightKg: currentWeight)
-            withAnimation { currentPage = 4 }
+            withAnimation(reduceMotion ? nil : .default) { currentPage = 4 }
         } catch _ as DataManagerError {
             goalWeightError = L10n.Onboarding.goalNeedsStart
-            withAnimation { currentPage = 2 }
+            withAnimation(reduceMotion ? nil : .default) { currentPage = 2 }
         } catch {
             goalWeightError = L10n.Onboarding.goalValidation
         }
@@ -668,14 +606,14 @@ struct OnboardingView: View {
                 }
             }
         }
-        withAnimation { currentPage = 5 }
+        withAnimation(reduceMotion ? nil : .default) { currentPage = 5 }
     }
     
     private func saveiCloudSync() {
         deviceSettings.updateCloudSync { settings in
             settings.iCloudSyncEnabled = enableiCloudSync
         }
-        withAnimation { currentPage = 6 }
+        withAnimation(reduceMotion ? nil : .default) { currentPage = 6 }
     }
 
     private func completeOnboarding() {

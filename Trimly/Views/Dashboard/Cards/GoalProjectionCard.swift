@@ -14,16 +14,16 @@ struct GoalProjectionCard: View {
 		VStack(spacing: 8) {
 			Text(L10n.Dashboard.estimatedGoalDate)
 				.font(.subheadline)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 			
 			Text(projectionDate, style: .date)
 				.font(.title3.bold())
-				.foregroundStyle(.purple)
+				.foregroundStyle(Color.purple.cardTint)
 			
 			let daysUntil = Calendar.current.dateComponents([.day], from: Date(), to: projectionDate).day ?? 0
 			Text(L10n.Dashboard.goalArrival(daysUntil))
 				.font(.caption)
-				.foregroundStyle(.secondary)
+				.foregroundStyle(Color.cardCaption)
 		}
 		.frame(maxWidth: .infinity)
 		.padding()

@@ -1,160 +1,106 @@
-import { useState, useEffect, useCallback } from 'react'
-import { HashRouter as Router, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
-import { Sun, Moon, Monitor, Download } from 'lucide-react'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { HashRouter as Router, Routes, Route, Link, useLocation, useNavigationType } from 'react-router-dom'
+import { Sun, Moon, Monitor } from 'lucide-react'
 import './App.css'
-import LandingPage from './pages/LandingPage'
+import LandingPage, { AppStoreLink } from './pages/LandingPage'
 import PrivacyPage from './pages/Privacy'
 import TermsPage from './pages/Terms'
 
-type Theme = 'light' | 'dark' | 'system'
+const themes = [
+  { value: 'light', label: 'Switch to light theme', Icon: Sun },
+  { value: 'dark', label: 'Switch to dark theme', Icon: Moon },
+  { value: 'system', label: 'Use system theme', Icon: Monitor }
+] as const
 
-interface AppShellProps {
-  theme: Theme
-  setTheme: (value: Theme) => void
-  resolvedTheme: 'light' | 'dark'
-}
+type Theme = (typeof themes)[number]['value']
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 
-const AppShell = ({ theme, setTheme, resolvedTheme }: AppShellProps) => {
+function AppShell() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = localStorage.getItem('theme')
+    return saved === 'light' || saved === 'dark' ? saved : 'system'
+  })
+  const [prefersDark, setPrefersDark] = useState(systemDark.matches)
+  const resolvedTheme = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme
+
+  useEffect(() => {
+    const update = () => setPrefersDark(systemDark.matches)
+    systemDark.addEventListener('change', update)
+    return () => systemDark.removeEventListener('change', update)
+  }, [])
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark')
+  }, [resolvedTheme])
+
   const location = useLocation()
-  const navigate = useNavigate()
-
-  const scrollToFeatures = useCallback(() => {
-    const scroll = () => {
-      const section = document.getElementById('features')
-      if (section) {
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
+  const navigation = useNavigationType()
+  useEffect(() => {
+    const section = location.hash && document.getElementById(location.hash.slice(1))
+    if (section) {
+      // Let the browser restore history before following the fragment inside the hash route.
+      const frame = requestAnimationFrame(() => {
+        section.focus({ preventScroll: true })
+        const smooth = navigation !== 'POP' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        section.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' })
+      })
+      return () => cancelAnimationFrame(frame)
     }
-
-    if (location.pathname !== '/') {
-      navigate('/', { replace: false })
-      setTimeout(() => {
-        requestAnimationFrame(scroll)
-      }, 100)
-    } else {
-      scroll()
+    if (navigation !== 'POP') {
+      document.querySelector('main')?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
     }
-  }, [location.pathname, navigate])
+  }, [location, navigation])
 
   return (
-    <div className="app">
-      <header className="header" role="banner">
+    <>
+      <header className="header">
         <div className="container header-content">
-          <div className="logo">
-            <img src={`${import.meta.env.BASE_URL}app-icon.svg`} className="logo-icon" alt="My Weight logo" width="32" height="32" />
-            <span className="logo-text">My Weight</span>
-          </div>
-          <nav className="nav" role="navigation" aria-label="Main navigation">
-            <button type="button" onClick={scrollToFeatures} aria-label="Navigate to features section">Features</button>
-            <a 
-              href="https://apps.apple.com/us/app/weigh/id6755896878" 
-              className="btn btn-primary btn-sm" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              aria-label="Download My Weight from the App Store"
-            >
-              <Download size={16} aria-hidden="true" />
-              Download
-            </a>
-            <div className="theme-toggle" role="group" aria-label="Theme selection">
-              <button 
-                className={`theme-btn ${theme === 'light' ? 'active' : ''}`} 
-                onClick={() => setTheme('light')}
-                title="Light Mode"
-                aria-label="Switch to light theme"
-                aria-pressed={theme === 'light'}
-              >
-                <Sun size={18} aria-hidden="true" />
-              </button>
-              <button 
-                className={`theme-btn ${theme === 'dark' ? 'active' : ''}`} 
-                onClick={() => setTheme('dark')}
-                title="Dark Mode"
-                aria-label="Switch to dark theme"
-                aria-pressed={theme === 'dark'}
-              >
-                <Moon size={18} aria-hidden="true" />
-              </button>
-              <button 
-                className={`theme-btn ${theme === 'system' ? 'active' : ''}`} 
-                onClick={() => setTheme('system')}
-                title="System Default"
-                aria-label="Use system theme"
-                aria-pressed={theme === 'system'}
-              >
-                <Monitor size={18} aria-hidden="true" />
-              </button>
-            </div>
+          <Link className="logo" to="/" aria-label="My Weight home">My Weight</Link>
+          <nav className="nav" aria-label="Main navigation">
+            <Link to="/#coming-in-2">Coming in 2.0</Link>
+            <Link to="/#features">Features</Link>
+            <AppStoreLink compact />
           </nav>
+          <div className="theme-toggle" role="group" aria-label="Theme selection">
+            {themes.map(({ value, label, Icon }) => (
+              <button
+                key={value} type="button" aria-label={label} title={label}
+                aria-pressed={theme === value}
+                onClick={() => {
+                  setTheme(value)
+                  localStorage.setItem('theme', value)
+                }}
+              >
+                <Icon size={18} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
-      <main role="main">
+      <main tabIndex={-1}>
         <Routes>
-          <Route path="/" element={<LandingPage resolvedTheme={resolvedTheme} onLearnMore={scrollToFeatures} />} />
+          <Route path="/" element={<LandingPage resolvedTheme={resolvedTheme} />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
         </Routes>
       </main>
 
-      <footer className="footer" role="contentinfo">
-        <div className="container">
-          <div className="footer-content">
-            <div className="footer-brand">
-              <div className="logo">
-                <img src={`${import.meta.env.BASE_URL}app-icon.svg`} className="logo-icon-sm" alt="My Weight logo" width="24" height="24" />
-                <span>My Weight</span>
-              </div>
-              <p>© {new Date().getFullYear()} Refractored. All rights reserved.</p>
-            </div>
-            <nav className="footer-links" aria-label="Footer navigation">
-              <Link to="/terms">Terms of Service</Link>
-              <Link to="/privacy">Privacy Policy</Link>
-              <a href="https://github.com/jamesmontemagno/app-trimly" target="_blank" rel="noopener noreferrer">GitHub</a>
-            </nav>
-          </div>
+      <footer className="footer">
+        <div className="container footer-content">
+          <p>© {new Date().getFullYear()} Refractored. All rights reserved.</p>
+          <nav className="footer-links" aria-label="Footer navigation">
+            <Link to="/terms">Terms of Service</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <a href="https://github.com/jamesmontemagno/app-trimly" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </nav>
         </div>
       </footer>
-    </div>
+    </>
   )
 }
 
-function App() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('theme')
-    return (saved as Theme) || 'system'
-  })
-  
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light')
-
-  useEffect(() => {
-    const root = window.document.documentElement
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
-
-    const applyTheme = () => {
-      const isDark = theme === 'dark' || (theme === 'system' && systemDark.matches)
-      setResolvedTheme(isDark ? 'dark' : 'light')
-      if (isDark) {
-        root.classList.add('dark')
-      } else {
-        root.classList.remove('dark')
-      }
-    }
-
-    applyTheme()
-    localStorage.setItem('theme', theme)
-
-    if (theme === 'system') {
-      systemDark.addEventListener('change', applyTheme)
-      return () => systemDark.removeEventListener('change', applyTheme)
-    }
-  }, [theme])
-
-  return (
-    <Router>
-      <AppShell theme={theme} setTheme={setTheme} resolvedTheme={resolvedTheme} />
-    </Router>
-  )
+export default function App() {
+  return <Router><AppShell /></Router>
 }
-
-export default App

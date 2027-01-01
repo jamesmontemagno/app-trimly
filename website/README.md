@@ -8,7 +8,7 @@ Marketing website for My Weight - a private weight tracking app for iOS and macO
 - **Build Tool:** Vite
 - **Styling:** Custom CSS with theme support
 - **Routing:** React Router (Hash routing for GitHub Pages)
-- **Animations:** Framer Motion
+- **Motion:** CSS transitions with reduced-motion support
 - **Icons:** Lucide React
 
 ## Development
@@ -29,6 +29,28 @@ npm run preview
 # Lint code
 npm run lint
 ```
+
+## iPhone Duo and iPad screenshots
+
+The homepage separates the current App Store download from **Coming in 2.0** (`/#/#coming-in-2`). The preview switches between three Today layouts and uses the site's light, dark or system appearance. Select a screenshot to open the full-size website copy. Keep the preview separate from the released features (`/#/#features`) and the app's structured data until 2.0 is available.
+
+The [1200 × 630 social preview](./public/coming-in-2.png) pairs the app icon with the dark Today screen on the open Duo. At release, update the homepage, this artwork, the search and social copy in [index.html](./index.html), and the preview image listings in the [sitemap](./public/sitemap.xml) together.
+
+These English (US) simulator captures use fictional measurements, notes and a goal. Today shows different arrangements of the app's customizable cards. Each scene is available in **light** and **dark**:
+
+- [Native originals](../appstore/screenshots/en-US/): `<device>/<scene>-<appearance>.png`. Unframed sRGB images with no alpha channel.
+- Website copies: `/screenshots/<appearance>/<device>-<scene>.webp` ([light](./public/screenshots/light/), [dark](./public/screenshots/dark/)). Downsampled to a 1,440 px long edge, then encoded losslessly. Use the dimensions below to preserve the aspect ratio.
+
+| Device | Scenes | Original (px) | Website (px) |
+| --- | --- | --- | --- |
+| `iphone-duo-open` | `today`, `chart-entry`, `chart-month`, `timeline`, `achievements` | 2853 × 2007 | 1440 × 1013 |
+| `iphone-duo-closed` | `today` | 1398 × 2034 | 990 × 1440 |
+| `ipad-13` (landscape) | `today`, `timeline`, `achievements` | 2752 × 2064 | 1440 × 1080 |
+| `ipad-13` (portrait) | `today-portrait`, `chart-month-portrait` | 2064 × 2752 | 1080 × 1440 |
+
+For example, [Today on the open Duo](./public/screenshots/dark/iphone-duo-open-today.webp) pairs with [the closed view](./public/screenshots/dark/iphone-duo-closed-today.webp). [Today on iPad](./public/screenshots/light/ipad-13-today.webp) includes the calendar and goal pace.
+
+For **promotional App Store screenshots with headlines**, see the [Duo and iPad upload order and regeneration instructions](../appstore/AppStoreListing.md#promotional-screenshots-english-us). The [older framed artwork](./public/screenshots/app-store/) is unchanged.
 
 ## SEO Optimization
 
